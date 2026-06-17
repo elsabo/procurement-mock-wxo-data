@@ -35,8 +35,28 @@ def create_app(config_name=None):
     # Initialize database
     init_db(app)
     
-    # Register blueprints (routes will be added here)
-    # TODO: Import and register route blueprints when they are created
+    # Register blueprints
+    from app.routes.locations import locations_bp
+    from app.routes.users import users_bp
+    from app.routes.vendors import vendors_bp
+    from app.routes.materials import materials_bp
+    from app.routes.inventory import inventory_bp
+    from app.routes.services import services_bp
+    from app.routes.maintenance_orders import maintenance_orders_bp
+    from app.routes.purchase_orders import purchase_orders_bp
+    from app.routes.vouchers import vouchers_bp
+    from app.routes.agreements import agreements_bp
+    
+    app.register_blueprint(locations_bp)
+    app.register_blueprint(users_bp)
+    app.register_blueprint(vendors_bp)
+    app.register_blueprint(materials_bp)
+    app.register_blueprint(inventory_bp)
+    app.register_blueprint(services_bp)
+    app.register_blueprint(maintenance_orders_bp)
+    app.register_blueprint(purchase_orders_bp)
+    app.register_blueprint(vouchers_bp)
+    app.register_blueprint(agreements_bp)
     
     # Health check endpoint
     @app.route('/health')

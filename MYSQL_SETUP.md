@@ -9,7 +9,7 @@ This guide covers setting up the CEMEX Procurement System with MySQL database in
 **Connection Details:**
 - **Hostname:** na4.services.cloud.techzone.ibm.com
 - **Port:** 24398
-- **Database:** gosalesdw
+- **Database:** cx_procurement
 - **Username:** root
 - **Password:** password
 
@@ -85,7 +85,7 @@ The database schema needs to be created in MySQL. You have two options:
 mysql -h na4.services.cloud.techzone.ibm.com \
       -P 24398 \
       -u root \
-      -p gosalesdw
+      -p cx_procurement
 # Enter password: password
 ```
 
@@ -94,7 +94,7 @@ mysql -h na4.services.cloud.techzone.ibm.com \
 mysql -h na4.services.cloud.techzone.ibm.com \
       -P 24398 \
       -u root \
-      -p gosalesdw < database/init_mysql.sql
+      -p cx_procurement < database/init_mysql.sql
 ```
 
 ### Option B: Using MySQL Workbench or DBeaver

@@ -31,9 +31,9 @@ def init_db(app):
             voucher, agreement
         )
         
-        # Create all tables (if they don't exist)
-        # Note: In production, use migrations instead
-        db.create_all()
+        # Tables are created manually via init_mysql.sql
+        # Uncomment below if you want SQLAlchemy to create tables automatically
+        # db.create_all()
 
 
 def get_db():

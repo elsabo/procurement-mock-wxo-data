@@ -19,7 +19,7 @@ class Config:
     # Database settings - MySQL
     MYSQL_HOSTNAME = os.getenv('MYSQL_HOSTNAME', 'localhost')
     MYSQL_PORT = os.getenv('MYSQL_PORT', '3306')
-    MYSQL_DATABASE = os.getenv('MYSQL_DATABASE', 'gosalesdw')
+    MYSQL_DATABASE = os.getenv('MYSQL_DATABASE', 'cx_procurement')
     MYSQL_USERNAME = os.getenv('MYSQL_USERNAME', 'root')
     MYSQL_PASSWORD = os.getenv('MYSQL_PASSWORD', '')
     

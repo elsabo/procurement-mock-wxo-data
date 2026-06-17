@@ -14,6 +14,7 @@ class User(db.Model):
     
     user_id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
+    email: Mapped[str | None] = mapped_column(String(100), nullable=True)
     role: Mapped[str] = mapped_column(String(50), nullable=False)
     manager_id: Mapped[int | None] = mapped_column(
         Integer,
