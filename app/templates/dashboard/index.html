@@ -91,19 +91,29 @@ document.body.addEventListener('htmx:afterSwap', function(event) {
 
 <div class="card">
     <h2>🚀 Quick Actions</h2>
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-top: 1rem;">
-        <a href="/locations" style="padding: 1rem; background: #eff6ff; border-radius: 8px; text-decoration: none; color: #1e3a8a; font-weight: 500; text-align: center; transition: all 0.2s;">
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1.25rem; margin-top: 1.5rem;">
+        <a href="/locations" style="padding: 1.5rem; background: linear-gradient(135deg, #E3F2FD 0%, #BBDEFB 100%); border-radius: 4px; text-decoration: none; color: #003D7A; font-weight: 700; text-align: center; transition: all 0.2s; border: 2px solid #90CAF9; font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.03em; box-shadow: 0 2px 4px rgba(0,0,0,0.08);">
             📍 View Locations
         </a>
-        <a href="/inventory" style="padding: 1rem; background: #fef3c7; border-radius: 8px; text-decoration: none; color: #92400e; font-weight: 500; text-align: center; transition: all 0.2s;">
+        <a href="/inventory" style="padding: 1.5rem; background: linear-gradient(135deg, #FFF3E0 0%, #FFE0B2 100%); border-radius: 4px; text-decoration: none; color: #E65100; font-weight: 700; text-align: center; transition: all 0.2s; border: 2px solid #FFCC80; font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.03em; box-shadow: 0 2px 4px rgba(0,0,0,0.08);">
             📦 Check Inventory
         </a>
-        <a href="/maintenance-orders" style="padding: 1rem; background: #dbeafe; border-radius: 8px; text-decoration: none; color: #1e40af; font-weight: 500; text-align: center; transition: all 0.2s;">
+        <a href="/maintenance-orders" style="padding: 1.5rem; background: linear-gradient(135deg, #F3E5F5 0%, #E1BEE7 100%); border-radius: 4px; text-decoration: none; color: #6A1B9A; font-weight: 700; text-align: center; transition: all 0.2s; border: 2px solid #CE93D8; font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.03em; box-shadow: 0 2px 4px rgba(0,0,0,0.08);">
             🔧 Maintenance Orders
         </a>
-        <a href="/purchase-orders" style="padding: 1rem; background: #d1fae5; border-radius: 8px; text-decoration: none; color: #065f46; font-weight: 500; text-align: center; transition: all 0.2s;">
+        <a href="/purchase-orders" style="padding: 1.5rem; background: linear-gradient(135deg, #E8F5E9 0%, #C8E6C9 100%); border-radius: 4px; text-decoration: none; color: #2E7D32; font-weight: 700; text-align: center; transition: all 0.2s; border: 2px solid #A5D6A7; font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.03em; box-shadow: 0 2px 4px rgba(0,0,0,0.08);">
             🛒 Purchase Orders
         </a>
     </div>
 </div>
+
+<style>
+a[href^="/"] {
+    display: block;
+}
+a[href^="/"]:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 6px 12px rgba(0,0,0,0.15) !important;
+}
+</style>
 {% endblock %}
