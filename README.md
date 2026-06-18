@@ -14,6 +14,7 @@ This API provides complete CRUD operations and transaction management for procur
 This demo application simulates a complete procurement workflow with:
 - **10 Core Entities**: User, Vendor, Materials, Services, Inventory, Location, Maintenance Orders, Purchase Orders, Vouchers, and Agreements
 - **Full CRUD Operations**: Create, Read, Update, Delete for all entities
+- **HTMX Dashboard**: Modern, responsive web UI with CEMEX branding
 - **Transaction Endpoints**: Specialized endpoints for complex business operations
 - **QR Code Generation**: Automatic QR code generation for vouchers
 - **MySQL Database**: Reliable and scalable MySQL database backend
@@ -388,6 +389,9 @@ podman run -p 8080:8080 \
   -e DB_USER=your-username \
   -e DB_PASSWORD=your-password \
   cemex-procurement
+
+# Test dashboard
+./test-dashboard-container.sh
 ```
 
 ### IBM Code Engine
@@ -398,6 +402,8 @@ Quick deployment:
 ```bash
 ./deploy-code-engine.sh
 ```
+
+**Note**: The dashboard is automatically included in the container and will be accessible at the root URL (`/`) when deployed.
 
 ## 💻 Development
 
