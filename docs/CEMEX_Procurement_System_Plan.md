@@ -5,12 +5,12 @@ A procurement management system for CEMEX to manage vendors, materials, services
 
 ## Technology Stack
 - **Backend**: Python Flask (REST API)
-- **Database**: IBM DB2 (existing instance on IBM Cloud)
-- **Frontend**: HTML/CSS/JavaScript (simple, no framework)
-- **Deployment**: IBM Code Engine
+- **Database**: MySQL (hosted on IBM Cloud)
+- **Frontend**: HTML/CSS/JavaScript with HTMX
+- **Deployment**: IBM Code Engine with Podman
 - **Key Libraries**:
   - Flask (web framework)
-  - ibm_db / ibm_db_sa (DB2 connectivity)
+  - PyMySQL (MySQL connectivity)
   - SQLAlchemy (ORM)
   - qrcode (QR code generation)
   - Flask-CORS (cross-origin requests)
@@ -235,7 +235,7 @@ cemex-procurement/
 ├── app/
 │   ├── __init__.py              # Flask app initialization
 │   ├── config.py                # Configuration settings
-│   ├── database.py              # DB2 connection setup
+│   ├── database.py              # MySQL connection setup
 │   ├── models/                  # SQLAlchemy models
 │   │   ├── __init__.py
 │   │   ├── user.py
@@ -274,7 +274,7 @@ cemex-procurement/
 │       │   └── components.js
 │       └── index.html
 ├── database/
-│   └── init_db2.sql             # DB2 initialization script
+│   └── init_mysql_lowercase.sql # MySQL initialization script
 ├── requirements.txt
 ├── Dockerfile
 ├── .dockerignore
@@ -435,11 +435,11 @@ Each entity will have standard CRUD operations:
    - Max instances: 3
 
 2. **Environment Variables**
-   - `DB2_HOSTNAME`
-   - `DB2_PORT`
-   - `DB2_DATABASE`
-   - `DB2_USERNAME`
-   - `DB2_PASSWORD`
+   - `DB_HOST` or `MYSQL_HOSTNAME`
+   - `DB_PORT` or `MYSQL_PORT`
+   - `DB_NAME` or `MYSQL_DATABASE`
+   - `DB_USER` or `MYSQL_USERNAME`
+   - `DB_PASSWORD` or `MYSQL_PASSWORD`
    - `FLASK_ENV=production`
    - `SECRET_KEY`
 
@@ -450,7 +450,7 @@ Each entity will have standard CRUD operations:
 ## Implementation Phases
 
 ### Phase 1: Database & Backend Foundation
-1. Create DB2 schema and initialization script
+1. Create MySQL schema and initialization script
 2. Set up Flask project structure
 3. Implement database connection module
 4. Create SQLAlchemy models for all entities
@@ -512,7 +512,7 @@ Even though this is a demo without authentication:
 ## Performance Optimization
 
 - Database indexes on foreign keys and frequently queried fields
-- Connection pooling for DB2
+- Connection pooling for MySQL
 - Pagination for list endpoints
 - Caching for static frontend assets
 - Efficient SQL queries with proper joins
@@ -559,6 +559,6 @@ Even though this is a demo without authentication:
 ## Next Steps
 
 1. Review and approve this plan
-2. Confirm DB2 connection details
+2. Confirm MySQL connection details
 3. Begin Phase 1 implementation
 4. Iterative development with regular testing

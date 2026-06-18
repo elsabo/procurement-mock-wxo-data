@@ -1,7 +1,7 @@
 # CEMEX Procurement Management System
 
-An API to simulate procurement records and transactions for CEMEX, a leading building materials company based in Mexico. 
-This API provides complete CRUD operations and transaction management for procurement activity including 
+An API to simulate procurement records and transactions for CEMEX, a leading building materials company based in Mexico.
+This API provides complete CRUD operations and transaction management for procurement activity including
 - materials
 - services
 - inventory
@@ -16,7 +16,7 @@ This demo application simulates a complete procurement workflow with:
 - **Full CRUD Operations**: Create, Read, Update, Delete for all entities
 - **Transaction Endpoints**: Specialized endpoints for complex business operations
 - **QR Code Generation**: Automatic QR code generation for vouchers
-- **DB2 Database**: Enterprise-grade IBM DB2 database backend
+- **MySQL Database**: Reliable and scalable MySQL database backend
 - **REST API**: Complete RESTful API with JSON responses
 - **IBM Code Engine Ready**: Containerized and ready for cloud deployment
 
@@ -75,19 +75,20 @@ This demo application simulates a complete procurement workflow with:
 ## 🛠 Technology Stack
 
 ### Backend
-- **Python 3.11** - Programming language
+- **Python 3.12** - Programming language
 - **Flask 3.0.0** - Web framework
 - **SQLAlchemy 2.0.23** - ORM
-- **IBM DB2** - Database (ibm-db, ibm-db-sa)
+- **MySQL** - Database (PyMySQL connector)
 - **Flask-CORS** - Cross-origin resource sharing
 
 ### Additional Libraries
+- **PyMySQL** - MySQL database connector
 - **qrcode** - QR code generation
 - **Pillow** - Image processing
 - **python-dotenv** - Environment management
 
 ### Deployment
-- **Docker** - Containerization
+- **Podman/Docker** - Containerization
 - **IBM Code Engine** - Cloud platform
 - **IBM Container Registry** - Image storage
 
@@ -129,7 +130,7 @@ cemex-procurement/
 │       ├── qr_generator.py
 │       └── validators.py
 ├── database/
-│   └── init_db2.sql            # Database initialization
+│   └── init_mysql_lowercase.sql # MySQL database initialization
 ├── docs/
 │   └── CEMEX_Procurement_System_Plan.md
 ├── .dockerignore
@@ -151,9 +152,10 @@ cemex-procurement/
 
 ### Prerequisites
 
-- Python 3.11+
-- IBM DB2 database instance
+- Python 3.12+
+- MySQL database instance
 - pip (Python package manager)
+- Podman or Docker (for containerization)
 
 ### Installation
 
@@ -177,13 +179,13 @@ cemex-procurement/
 4. **Configure environment**
    ```bash
    cp .env.example .env
-   # Edit .env with your DB2 credentials
+   # Edit .env with your MySQL credentials
    ```
 
 5. **Initialize database**
    ```bash
-   # Connect to DB2 and run:
-   db2 -tvf database/init_db2.sql
+   # Connect to MySQL and run:
+   mysql -h <host> -P <port> -u <user> -p <database> < database/init_mysql_lowercase.sql
    ```
 
 6. **Run the application**
@@ -368,28 +370,34 @@ The system uses 17 tables with the following relationships:
 - `agreementmaterials` - Agreement-Material relationships
 - `agreementservices` - Agreement-Service relationships
 
-See [`database/init_db2.sql`](database/init_db2.sql) for complete schema.
+See [`database/init_mysql_lowercase.sql`](database/init_mysql_lowercase.sql) for complete schema.
 
 ## 🚢 Deployment
 
-### Docker
+### Podman/Docker
 
 ```bash
 # Build image
-docker build -t cemex-procurement .
+podman build -t cemex-procurement .
 
 # Run container
-docker run -p 8080:8080 \
-  -e DB2_HOSTNAME=your-hostname \
-  -e DB2_DATABASE=your-database \
-  -e DB2_USERNAME=your-username \
-  -e DB2_PASSWORD=your-password \
+podman run -p 8080:8080 \
+  -e DB_HOST=your-hostname \
+  -e DB_PORT=3306 \
+  -e DB_NAME=cx_procurement \
+  -e DB_USER=your-username \
+  -e DB_PASSWORD=your-password \
   cemex-procurement
 ```
 
 ### IBM Code Engine
 
-See [`DEPLOYMENT.md`](DEPLOYMENT.md) for complete deployment instructions.
+See [`bob/CODE_ENGINE_DEPLOYMENT.md`](bob/CODE_ENGINE_DEPLOYMENT.md) for complete deployment instructions.
+
+Quick deployment:
+```bash
+./deploy-code-engine.sh
+```
 
 ## 💻 Development
 
@@ -466,17 +474,18 @@ Built with Bob - AI Assistant
 ## 🙏 Acknowledgments
 
 - CEMEX for the project requirements
-- IBM for DB2 and Code Engine platform
+- IBM for Code Engine platform
+- MySQL community for excellent database
 - Flask community for excellent documentation
 
 ---
 
 **For detailed setup instructions, see:**
-- [`LOCAL_SETUP.md`](LOCAL_SETUP.md) - Local development
-- [`DEPLOYMENT.md`](DEPLOYMENT.md) - Cloud deployment
-- [`QUICK_START.md`](QUICK_START.md) - Quick reference
+- [`bob/QUICK_START_CODE_ENGINE.md`](bob/QUICK_START_CODE_ENGINE.md) - Quick start with Podman
+- [`bob/CODE_ENGINE_DEPLOYMENT.md`](bob/CODE_ENGINE_DEPLOYMENT.md) - Cloud deployment
+- [`bob/API_ENDPOINTS.md`](bob/API_ENDPOINTS.md) - Complete API reference
+- [`bob/PODMAN_IBM_CR_FIX.md`](bob/PODMAN_IBM_CR_FIX.md) - Podman troubleshooting
 
 **For more information:**
-- API Implementation Status: [`API_IMPLEMENTATION_STATUS.md`](API_IMPLEMENTATION_STATUS.md)
-- Development Progress: [`PROGRESS.md`](PROGRESS.md)
 - System Plan: [`docs/CEMEX_Procurement_System_Plan.md`](docs/CEMEX_Procurement_System_Plan.md)
+- Database Schema: [`database/init_mysql_lowercase.sql`](database/init_mysql_lowercase.sql)

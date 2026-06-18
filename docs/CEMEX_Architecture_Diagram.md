@@ -20,7 +20,7 @@ graph TB
     end
     
     subgraph "Data Layer"
-        DB2[(IBM DB2 Database)]
+        MySQL[(MySQL Database)]
     end
     
     subgraph "Deployment"
@@ -37,14 +37,14 @@ graph TB
     Routes --> Models
     Routes --> Utils
     Utils --> QR
-    Models --> DB2
+    Models --> MySQL
     
     Container --> API
     CodeEngine --> Container
     
     style UI fill:#e1f5ff
     style API fill:#fff4e1
-    style DB2 fill:#f0f0f0
+    style MySQL fill:#f0f0f0
     style CodeEngine fill:#e8f5e9
 ```
 
@@ -55,18 +55,18 @@ sequenceDiagram
     participant User
     participant Frontend
     participant API
-    participant DB2
+    participant MySQL
     
     User->>Frontend: Fill PO Form
     Frontend->>API: POST /api/transactions/purchase-orders/materials
     API->>API: Validate Input
-    API->>DB2: Check Requestor Exists
-    DB2-->>API: User Data
-    API->>DB2: Check Materials Exist
-    DB2-->>API: Materials Data
-    API->>DB2: Create Purchase Order
-    API->>DB2: Create PO-Material Links
-    DB2-->>API: Success
+    API->>MySQL: Check Requestor Exists
+    MySQL-->>API: User Data
+    API->>MySQL: Check Materials Exist
+    MySQL-->>API: Materials Data
+    API->>MySQL: Create Purchase Order
+    API->>MySQL: Create PO-Material Links
+    MySQL-->>API: Success
     API-->>Frontend: PO Created Response
     Frontend-->>User: Show Success Message
 ```
@@ -150,7 +150,7 @@ graph LR
     Deploy --> Running[Running Application]
     
     Config[Environment Variables] --> Deploy
-    DB2Config[DB2 Credentials] --> Config
+    MySQLConfig[MySQL Credentials] --> Config
     
     Running --> Health[Health Check]
     Health --> |OK| Live[Live Application]
@@ -215,7 +215,7 @@ graph TB
     App --> |Validate| Input[Input Validation]
     Input --> |Sanitize| Clean[Clean Data]
     Clean --> |ORM| SQLAlchemy[SQLAlchemy ORM]
-    SQLAlchemy --> |Parameterized| DB2[(DB2 Database)]
+    SQLAlchemy --> |Parameterized| MySQL[(MySQL Database)]
     
     App --> |CORS| CORS[CORS Headers]
     App --> |Error| Handler[Error Handler]
@@ -225,7 +225,7 @@ graph TB
     
     style Client fill:#e3f2fd
     style App fill:#fff3e0
-    style DB2 fill:#f3e5f5
+    style MySQL fill:#f3e5f5
     style Env fill:#ffebee
 ```
 
@@ -242,7 +242,7 @@ graph TB
 
 ### Technical Features
 - ✅ RESTful API design
-- ✅ DB2 database integration
+- ✅ MySQL database integration
 - ✅ SQLAlchemy ORM
 - ✅ Input validation
 - ✅ Error handling

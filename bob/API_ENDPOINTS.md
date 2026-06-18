@@ -6,7 +6,7 @@ http://localhost:8080
 ```
 
 ## Database Configuration
-- **Database**: MySQL (migrated from IBM DB2)
+- **Database**: MySQL
 - **Host**: na4.services.cloud.techzone.ibm.com:24398
 - **Database Name**: cx_procurement
 - **Schema**: All lowercase table names for cross-platform compatibility
