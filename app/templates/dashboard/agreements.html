@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+
+{% block title %}Agreements - CEMEX Procurement System{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h2>📋 Agreements</h2>
+    
+    <div class="filters">
+        <input 
+            type="text" 
+            name="search" 
+            placeholder="Search by agreement name..."
+            hx-get="/htmx/agreements-table"
+            hx-trigger="keyup changed delay:500ms"
+            hx-target="#agreements-table"
+            hx-include="[name='status']"
+        >
+        <select 
+            name="status"
+            hx-get="/htmx/agreements-table"
+            hx-trigger="change"
+            hx-target="#agreements-table"
+            hx-include="[name='search']"
+        >
+            <option value="">All Statuses</option>
+            <option value="Active">Active</option>
+            <option value="Expired">Expired</option>
+            <option value="Terminated">Terminated</option>
+        </select>
+    </div>
+    
+    <div class="table-container">
+        <div id="agreements-table" hx-get="/htmx/agreements-table" hx-trigger="load">
+            <div class="loading">
+                <div class="spinner"></div>
+                <p>Loading agreements...</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

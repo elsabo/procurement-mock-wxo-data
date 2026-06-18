@@ -36,6 +36,7 @@ def create_app(config_name=None):
     init_db(app)
     
     # Register blueprints
+    from app.routes.dashboard import dashboard_bp
     from app.routes.locations import locations_bp
     from app.routes.users import users_bp
     from app.routes.vendors import vendors_bp
@@ -47,6 +48,10 @@ def create_app(config_name=None):
     from app.routes.vouchers import vouchers_bp
     from app.routes.agreements import agreements_bp
     
+    # Register dashboard first (handles root route)
+    app.register_blueprint(dashboard_bp)
+    
+    # Register API blueprints
     app.register_blueprint(locations_bp)
     app.register_blueprint(users_bp)
     app.register_blueprint(vendors_bp)
@@ -68,20 +73,6 @@ def create_app(config_name=None):
             'version': '1.0.0'
         })
     
-    # Root endpoint
-    @app.route('/')
-    def index():
-        """Root endpoint with API information"""
-        return jsonify({
-            'service': 'CEMEX Procurement Management System',
-            'version': '1.0.0',
-            'status': 'running',
-            'endpoints': {
-                'health': '/health',
-                'api': '/api'
-            },
-            'documentation': 'See README.md for API documentation'
-        })
     
     # Error handlers
     @app.errorhandler(404)

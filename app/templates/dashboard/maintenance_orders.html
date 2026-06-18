@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block title %}Maintenance Orders - CEMEX Procurement System{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h2>🔧 Maintenance Orders</h2>
+    
+    <div class="filters">
+        <input 
+            type="text" 
+            name="search" 
+            placeholder="Search by order name or description..."
+            hx-get="/htmx/maintenance-orders-table"
+            hx-trigger="keyup changed delay:500ms"
+            hx-target="#maintenance-orders-table"
+            hx-include="[name='status']"
+        >
+        <select 
+            name="status"
+            hx-get="/htmx/maintenance-orders-table"
+            hx-trigger="change"
+            hx-target="#maintenance-orders-table"
+            hx-include="[name='search']"
+        >
+            <option value="">All Statuses</option>
+            <option value="Pending">Pending</option>
+            <option value="In Progress">In Progress</option>
+            <option value="Completed">Completed</option>
+            <option value="Cancelled">Cancelled</option>
+        </select>
+    </div>
+    
+    <div class="table-container">
+        <div id="maintenance-orders-table" hx-get="/htmx/maintenance-orders-table" hx-trigger="load">
+            <div class="loading">
+                <div class="spinner"></div>
+                <p>Loading maintenance orders...</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

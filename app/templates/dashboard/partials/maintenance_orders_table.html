@@ -1,0 +1,46 @@
+{% if orders %}
+<table>
+    <thead>
+        <tr>
+            <th>ID</th>
+            <th>Order Name</th>
+            <th>Equipment</th>
+            <th>Location</th>
+            <th>Requestor</th>
+            <th>Status</th>
+            <th>Request Date</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for order in orders %}
+        <tr>
+            <td>{{ order.maintenance_order_id }}</td>
+            <td><strong>{{ order.order_name }}</strong><br><small>{{ order.short_description }}</small></td>
+            <td>{{ order.equipment_name }}</td>
+            <td>{{ order.location.name if order.location else 'N/A' }}</td>
+            <td>{{ order.requestor.name if order.requestor else 'N/A' }}</td>
+            <td>
+                {% if order.status == 'Completed' %}
+                <span class="badge badge-success">{{ order.status }}</span>
+                {% elif order.status == 'In Progress' %}
+                <span class="badge badge-info">{{ order.status }}</span>
+                {% elif order.status == 'Pending' %}
+                <span class="badge badge-warning">{{ order.status }}</span>
+                {% else %}
+                <span class="badge badge-secondary">{{ order.status }}</span>
+                {% endif %}
+            </td>
+            <td>{{ order.request_date.strftime('%Y-%m-%d') if order.request_date else 'N/A' }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<div class="empty-state">
+    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 4a2 2 0 114 0v1a1 1 0 001 1h3a1 1 0 011 1v3a1 1 0 01-1 1h-1a2 2 0 100 4h1a1 1 0 011 1v3a1 1 0 01-1 1h-3a1 1 0 01-1-1v-1a2 2 0 10-4 0v1a1 1 0 01-1 1H7a1 1 0 01-1-1v-3a1 1 0 00-1-1H4a2 2 0 110-4h1a1 1 0 001-1V7a1 1 0 011-1h3a1 1 0 001-1V4z"></path>
+    </svg>
+    <h3>No maintenance orders found</h3>
+    <p>Try adjusting your search or filters</p>
+</div>
+{% endif %}

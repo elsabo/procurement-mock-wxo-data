@@ -1,0 +1,32 @@
+{% if materials %}
+<table>
+    <thead>
+        <tr>
+            <th>ID</th>
+            <th>Code</th>
+            <th>Description</th>
+            <th>Unit</th>
+            <th>Vendor</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for material in materials %}
+        <tr>
+            <td>{{ material.material_id }}</td>
+            <td><strong>{{ material.internal_code }}</strong></td>
+            <td>{{ material.short_description }}</td>
+            <td><span class="badge badge-secondary">{{ material.unit_of_measure }}</span></td>
+            <td>{{ material.vendor.vendor_name if material.vendor else 'N/A' }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<div class="empty-state">
+    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path>
+    </svg>
+    <h3>No materials found</h3>
+    <p>Try adjusting your search</p>
+</div>
+{% endif %}

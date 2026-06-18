@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+
+{% block title %}Services - CEMEX Procurement System{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h2>🔧 Services</h2>
+    
+    <div class="filters">
+        <input 
+            type="text" 
+            name="search" 
+            placeholder="Search by description..."
+            hx-get="/htmx/services-table"
+            hx-trigger="keyup changed delay:500ms"
+            hx-target="#services-table"
+        >
+    </div>
+    
+    <div class="table-container">
+        <div id="services-table" hx-get="/htmx/services-table" hx-trigger="load">
+            <div class="loading">
+                <div class="spinner"></div>
+                <p>Loading services...</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

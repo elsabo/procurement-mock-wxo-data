@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - CEMEX Procurement System{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h2>📊 System Overview</h2>
+    <p>Welcome to the CEMEX Procurement Management System. View and manage all procurement data from this dashboard.</p>
+</div>
+
+<div id="stats-container" hx-get="/api/stats" hx-trigger="load" hx-swap="innerHTML">
+    <div class="loading">
+        <div class="spinner"></div>
+        <p>Loading statistics...</p>
+    </div>
+</div>
+
+<script>
+document.body.addEventListener('htmx:afterSwap', function(event) {
+    if (event.detail.target.id === 'stats-container') {
+        const response = JSON.parse(event.detail.xhr.response);
+        if (response.success) {
+            const stats = response.data;
+            event.detail.target.innerHTML = `
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <h3>Locations</h3>
+                        <div class="value">${stats.locations}</div>
+                        <div class="subtext">Active locations</div>
+                    </div>
+                    
+                    <div class="stat-card">
+                        <h3>Users</h3>
+                        <div class="value">${stats.users}</div>
+                        <div class="subtext">System users</div>
+                    </div>
+                    
+                    <div class="stat-card">
+                        <h3>Vendors</h3>
+                        <div class="value">${stats.vendors}</div>
+                        <div class="subtext">Registered vendors</div>
+                    </div>
+                    
+                    <div class="stat-card">
+                        <h3>Materials</h3>
+                        <div class="value">${stats.materials}</div>
+                        <div class="subtext">Material catalog</div>
+                    </div>
+                    
+                    <div class="stat-card">
+                        <h3>Services</h3>
+                        <div class="value">${stats.services}</div>
+                        <div class="subtext">Service catalog</div>
+                    </div>
+                    
+                    <div class="stat-card">
+                        <h3>Inventory Items</h3>
+                        <div class="value">${stats.inventory_items}</div>
+                        <div class="subtext">${stats.low_stock_items} low stock</div>
+                    </div>
+                    
+                    <div class="stat-card">
+                        <h3>Maintenance Orders</h3>
+                        <div class="value">${stats.maintenance_orders}</div>
+                        <div class="subtext">${stats.active_maintenance_orders} active</div>
+                    </div>
+                    
+                    <div class="stat-card">
+                        <h3>Purchase Orders</h3>
+                        <div class="value">${stats.purchase_orders}</div>
+                        <div class="subtext">${stats.active_purchase_orders} active</div>
+                    </div>
+                    
+                    <div class="stat-card">
+                        <h3>Vouchers</h3>
+                        <div class="value">${stats.vouchers}</div>
+                        <div class="subtext">${stats.active_vouchers} active</div>
+                    </div>
+                    
+                    <div class="stat-card">
+                        <h3>Agreements</h3>
+                        <div class="value">${stats.agreements}</div>
+                        <div class="subtext">${stats.active_agreements} active</div>
+                    </div>
+                </div>
+            `;
+        }
+    }
+});
+</script>
+
+<div class="card">
+    <h2>🚀 Quick Actions</h2>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-top: 1rem;">
+        <a href="/locations" style="padding: 1rem; background: #eff6ff; border-radius: 8px; text-decoration: none; color: #1e3a8a; font-weight: 500; text-align: center; transition: all 0.2s;">
+            📍 View Locations
+        </a>
+        <a href="/inventory" style="padding: 1rem; background: #fef3c7; border-radius: 8px; text-decoration: none; color: #92400e; font-weight: 500; text-align: center; transition: all 0.2s;">
+            📦 Check Inventory
+        </a>
+        <a href="/maintenance-orders" style="padding: 1rem; background: #dbeafe; border-radius: 8px; text-decoration: none; color: #1e40af; font-weight: 500; text-align: center; transition: all 0.2s;">
+            🔧 Maintenance Orders
+        </a>
+        <a href="/purchase-orders" style="padding: 1rem; background: #d1fae5; border-radius: 8px; text-decoration: none; color: #065f46; font-weight: 500; text-align: center; transition: all 0.2s;">
+            🛒 Purchase Orders
+        </a>
+    </div>
+</div>
+{% endblock %}

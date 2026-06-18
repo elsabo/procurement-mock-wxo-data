@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+
+{% block title %}Vouchers - CEMEX Procurement System{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h2>🎫 Vouchers</h2>
+    
+    <div class="filters">
+        <input 
+            type="text" 
+            name="search" 
+            placeholder="Search by QR code..."
+            hx-get="/htmx/vouchers-table"
+            hx-trigger="keyup changed delay:500ms"
+            hx-target="#vouchers-table"
+            hx-include="[name='status']"
+        >
+        <select 
+            name="status"
+            hx-get="/htmx/vouchers-table"
+            hx-trigger="change"
+            hx-target="#vouchers-table"
+            hx-include="[name='search']"
+        >
+            <option value="">All Statuses</option>
+            <option value="Active">Active</option>
+            <option value="Used">Used</option>
+            <option value="Expired">Expired</option>
+        </select>
+    </div>
+    
+    <div class="table-container">
+        <div id="vouchers-table" hx-get="/htmx/vouchers-table" hx-trigger="load">
+            <div class="loading">
+                <div class="spinner"></div>
+                <p>Loading vouchers...</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
