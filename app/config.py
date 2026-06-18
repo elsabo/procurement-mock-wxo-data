@@ -17,11 +17,12 @@ class Config:
     TESTING = False
     
     # Database settings - MySQL
-    MYSQL_HOSTNAME = os.getenv('MYSQL_HOSTNAME', 'localhost')
-    MYSQL_PORT = os.getenv('MYSQL_PORT', '3306')
-    MYSQL_DATABASE = os.getenv('MYSQL_DATABASE', 'cx_procurement')
-    MYSQL_USERNAME = os.getenv('MYSQL_USERNAME', 'root')
-    MYSQL_PASSWORD = os.getenv('MYSQL_PASSWORD', '')
+    # Support both MYSQL_* and DB_* environment variable names
+    MYSQL_HOSTNAME = os.getenv('DB_HOST', os.getenv('MYSQL_HOSTNAME', 'localhost'))
+    MYSQL_PORT = os.getenv('DB_PORT', os.getenv('MYSQL_PORT', '3306'))
+    MYSQL_DATABASE = os.getenv('DB_NAME', os.getenv('MYSQL_DATABASE', 'cx_procurement'))
+    MYSQL_USERNAME = os.getenv('DB_USER', os.getenv('MYSQL_USERNAME', 'root'))
+    MYSQL_PASSWORD = os.getenv('DB_PASSWORD', os.getenv('MYSQL_PASSWORD', ''))
     
     # SQLAlchemy settings
     SQLALCHEMY_TRACK_MODIFICATIONS = False

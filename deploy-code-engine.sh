@@ -1,0 +1,242 @@
+#!/bin/bash
+# CEMEX Procurement System - Code Engine Deployment Script
+
+set -e
+
+# Colors for output
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+NC='\033[0m' # No Color
+
+# Configuration
+PROJECT_NAME="cemex-procurement"
+APP_NAME="cemex-procurement-api"
+IMAGE_NAME="cemex-procurement"
+REGISTRY_NAMESPACE="cemex-apps"
+
+echo -e "${GREEN}========================================${NC}"
+echo -e "${GREEN}CEMEX Procurement - Code Engine Deploy${NC}"
+echo -e "${GREEN}========================================${NC}"
+echo ""
+
+# Check if IBM Cloud CLI is installed
+if ! command -v ibmcloud &> /dev/null; then
+    echo -e "${RED}Error: IBM Cloud CLI is not installed${NC}"
+    echo "Install it from: https://cloud.ibm.com/docs/cli"
+    exit 1
+fi
+
+# Check if Code Engine plugin is installed
+if ! ibmcloud plugin list | grep -q "code-engine"; then
+    echo -e "${YELLOW}Installing Code Engine plugin...${NC}"
+    ibmcloud plugin install code-engine -f
+fi
+
+# Login check
+echo -e "${YELLOW}Checking IBM Cloud login status...${NC}"
+if ! ibmcloud target &> /dev/null; then
+    echo -e "${YELLOW}Please login to IBM Cloud:${NC}"
+    ibmcloud login --sso
+fi
+
+# Select resource group
+echo ""
+echo -e "${YELLOW}Available resource groups:${NC}"
+ibmcloud resource groups
+echo ""
+read -p "Enter your resource group name (or press Enter for 'default'): " RESOURCE_GROUP
+RESOURCE_GROUP=${RESOURCE_GROUP:-default}
+
+ibmcloud target -g "$RESOURCE_GROUP"
+
+# Check if project exists, create if not
+echo ""
+echo -e "${YELLOW}Checking Code Engine project...${NC}"
+if ibmcloud ce project get --name "$PROJECT_NAME" &> /dev/null; then
+    echo -e "${GREEN}Project '$PROJECT_NAME' exists${NC}"
+    ibmcloud ce project select --name "$PROJECT_NAME"
+else
+    echo -e "${YELLOW}Creating project '$PROJECT_NAME'...${NC}"
+    ibmcloud ce project create --name "$PROJECT_NAME"
+    ibmcloud ce project select --name "$PROJECT_NAME"
+fi
+
+# Choose registry
+echo ""
+echo -e "${YELLOW}Select container registry:${NC}"
+echo "1) IBM Container Registry (recommended)"
+echo "2) Docker Hub"
+read -p "Enter choice (1 or 2): " REGISTRY_CHOICE
+
+if [ "$REGISTRY_CHOICE" = "1" ]; then
+    # IBM Container Registry
+    echo ""
+    echo -e "${YELLOW}Using IBM Container Registry...${NC}"
+    
+    # Login to ICR
+    ibmcloud cr login
+    
+    # Check if namespace exists
+    if ! ibmcloud cr namespace-list | grep -q "$REGISTRY_NAMESPACE"; then
+        echo -e "${YELLOW}Creating namespace '$REGISTRY_NAMESPACE'...${NC}"
+        ibmcloud cr namespace-add "$REGISTRY_NAMESPACE"
+    fi
+    
+    IMAGE_URL="us.icr.io/$REGISTRY_NAMESPACE/$IMAGE_NAME:latest"
+    
+    # Build and push image
+    echo -e "${YELLOW}Building and pushing image to ICR...${NC}"
+    ibmcloud cr build --tag "$IMAGE_URL" .
+    
+    REGISTRY_SECRET="icr-secret"
+    
+elif [ "$REGISTRY_CHOICE" = "2" ]; then
+    # Docker Hub (using Podman)
+    echo ""
+    read -p "Enter your Docker Hub username: " DOCKER_USERNAME
+    
+    IMAGE_URL="$DOCKER_USERNAME/$IMAGE_NAME:latest"
+    
+    echo -e "${YELLOW}Building image with Podman...${NC}"
+    podman build -t "$IMAGE_URL" .
+    
+    echo -e "${YELLOW}Pushing to Docker Hub with Podman...${NC}"
+    podman push "$IMAGE_URL"
+    
+    REGISTRY_SECRET=""
+else
+    echo -e "${RED}Invalid choice${NC}"
+    exit 1
+fi
+
+# Get database configuration
+echo ""
+echo -e "${YELLOW}Database Configuration:${NC}"
+read -p "Database Host (default: na4.services.cloud.techzone.ibm.com): " DB_HOST
+DB_HOST=${DB_HOST:-na4.services.cloud.techzone.ibm.com}
+
+read -p "Database Port (default: 24398): " DB_PORT
+DB_PORT=${DB_PORT:-24398}
+
+read -p "Database Name (default: cx_procurement): " DB_NAME
+DB_NAME=${DB_NAME:-cx_procurement}
+
+read -p "Database User (default: root): " DB_USER
+DB_USER=${DB_USER:-root}
+
+read -sp "Database Password: " DB_PASSWORD
+echo ""
+
+read -p "Flask Secret Key (press Enter to generate): " SECRET_KEY
+if [ -z "$SECRET_KEY" ]; then
+    SECRET_KEY=$(openssl rand -hex 32)
+    echo -e "${GREEN}Generated secret key${NC}"
+fi
+
+# Check if application exists
+echo ""
+if ibmcloud ce application get --name "$APP_NAME" &> /dev/null; then
+    echo -e "${YELLOW}Application exists. Updating...${NC}"
+    
+    if [ -n "$REGISTRY_SECRET" ]; then
+        ibmcloud ce application update \
+            --name "$APP_NAME" \
+            --image "$IMAGE_URL" \
+            --registry-secret "$REGISTRY_SECRET" \
+            --env DB_HOST="$DB_HOST" \
+            --env DB_PORT="$DB_PORT" \
+            --env DB_NAME="$DB_NAME" \
+            --env DB_USER="$DB_USER" \
+            --env DB_PASSWORD="$DB_PASSWORD" \
+            --env SECRET_KEY="$SECRET_KEY" \
+            --env FLASK_ENV="production"
+    else
+        ibmcloud ce application update \
+            --name "$APP_NAME" \
+            --image "$IMAGE_URL" \
+            --env DB_HOST="$DB_HOST" \
+            --env DB_PORT="$DB_PORT" \
+            --env DB_NAME="$DB_NAME" \
+            --env DB_USER="$DB_USER" \
+            --env DB_PASSWORD="$DB_PASSWORD" \
+            --env SECRET_KEY="$SECRET_KEY" \
+            --env FLASK_ENV="production"
+    fi
+else
+    echo -e "${YELLOW}Creating new application...${NC}"
+    
+    if [ -n "$REGISTRY_SECRET" ]; then
+        ibmcloud ce application create \
+            --name "$APP_NAME" \
+            --image "$IMAGE_URL" \
+            --registry-secret "$REGISTRY_SECRET" \
+            --port 8080 \
+            --min-scale 1 \
+            --max-scale 5 \
+            --cpu 0.5 \
+            --memory 1G \
+            --env DB_HOST="$DB_HOST" \
+            --env DB_PORT="$DB_PORT" \
+            --env DB_NAME="$DB_NAME" \
+            --env DB_USER="$DB_USER" \
+            --env DB_PASSWORD="$DB_PASSWORD" \
+            --env SECRET_KEY="$SECRET_KEY" \
+            --env FLASK_ENV="production"
+    else
+        ibmcloud ce application create \
+            --name "$APP_NAME" \
+            --image "$IMAGE_URL" \
+            --port 8080 \
+            --min-scale 1 \
+            --max-scale 5 \
+            --cpu 0.5 \
+            --memory 1G \
+            --env DB_HOST="$DB_HOST" \
+            --env DB_PORT="$DB_PORT" \
+            --env DB_NAME="$DB_NAME" \
+            --env DB_USER="$DB_USER" \
+            --env DB_PASSWORD="$DB_PASSWORD" \
+            --env SECRET_KEY="$SECRET_KEY" \
+            --env FLASK_ENV="production"
+    fi
+fi
+
+# Get application URL
+echo ""
+echo -e "${GREEN}========================================${NC}"
+echo -e "${GREEN}Deployment Complete!${NC}"
+echo -e "${GREEN}========================================${NC}"
+echo ""
+
+APP_URL=$(ibmcloud ce application get --name "$APP_NAME" --output url)
+echo -e "${GREEN}Application URL: ${NC}$APP_URL"
+echo ""
+
+# Test the deployment
+echo -e "${YELLOW}Testing deployment...${NC}"
+sleep 5
+
+if curl -s -f "$APP_URL/health" > /dev/null; then
+    echo -e "${GREEN}✓ Health check passed${NC}"
+    echo ""
+    echo -e "${YELLOW}Testing API endpoints:${NC}"
+    echo "  Health: $APP_URL/health"
+    echo "  Locations: $APP_URL/api/locations"
+    echo "  Users: $APP_URL/api/users"
+    echo "  Inventory: $APP_URL/api/inventory"
+    echo ""
+    echo -e "${GREEN}Deployment successful!${NC}"
+else
+    echo -e "${RED}✗ Health check failed${NC}"
+    echo -e "${YELLOW}Check logs with: ibmcloud ce application logs --name $APP_NAME${NC}"
+fi
+
+echo ""
+echo -e "${YELLOW}Useful commands:${NC}"
+echo "  View logs: ibmcloud ce application logs --name $APP_NAME --follow"
+echo "  Get status: ibmcloud ce application get --name $APP_NAME"
+echo "  Update app: ibmcloud ce application update --name $APP_NAME"
+echo "  Delete app: ibmcloud ce application delete --name $APP_NAME"
+
+# Made with Bob
