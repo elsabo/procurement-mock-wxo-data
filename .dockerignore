@@ -27,6 +27,7 @@ Thumbs.db
 # Documentation
 *.md
 docs/
+bob/
 
 # Environment
 .env

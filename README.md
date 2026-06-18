@@ -1,6 +1,13 @@
 # CEMEX Procurement Management System
 
-A comprehensive procurement management system built for CEMEX, a leading building materials company based in Mexico. This system provides complete CRUD operations and transaction management for procurement processes including materials, services, inventory, maintenance orders, purchase orders, and more.
+An API to simulate procurement records and transactions for CEMEX, a leading building materials company based in Mexico. 
+This API provides complete CRUD operations and transaction management for procurement activity including 
+- materials
+- services
+- inventory
+- maintenance orders
+- purchase orders
+- and more.
 
 ## 🎯 Overview
 
