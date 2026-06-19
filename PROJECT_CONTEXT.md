@@ -28,6 +28,7 @@ A complete procurement management system for CEMEX (Mexican building materials c
 - **SQLAlchemy 2.0.23** - ORM with type hints
 - **PyMySQL** - MySQL database connector
 - **Flask-CORS** - Cross-origin resource sharing
+- **Gunicorn 21.2.0** - Production WSGI server with custom configuration
 
 ### Frontend
 - **HTMX 1.9.10** - Dynamic content loading
@@ -42,6 +43,7 @@ A complete procurement management system for CEMEX (Mexican building materials c
 - **Character Set**: utf8mb4 with utf8mb4_unicode_ci collation
 
 ### Deployment
+- **WSGI Server**: Gunicorn with multi-worker configuration
 - **Containerization**: Podman/Docker
 - **Cloud Platform**: IBM Code Engine
 - **Container Registry**: IBM Container Registry (ICR)
@@ -595,6 +597,47 @@ CEMEX Style Guide: https://cemex.design/styleguide/summary
 - Advanced reporting and analytics
 - Email notifications for low stock
 - Audit logging for all changes
+## 🚀 Production Server Configuration
+
+### Gunicorn WSGI Server
+
+The application uses **Gunicorn** as the production WSGI server instead of Flask's development server.
+
+**Configuration File**: [`gunicorn.conf.py`](gunicorn.conf.py:1)
+
+**Key Settings**:
+- **Workers**: Auto-calculated as `(CPU cores * 2) + 1` or set via `GUNICORN_WORKERS` env var
+- **Worker Class**: `sync` (synchronous workers)
+- **Timeout**: 120 seconds for long-running requests
+- **Keepalive**: 5 seconds for persistent connections
+- **Max Requests**: 1000 requests per worker before restart (prevents memory leaks)
+- **Logging**: Access and error logs to stdout/stderr for Code Engine
+
+**Environment Variables**:
+```bash
+PORT=8080                    # Server port (default: 8080)
+GUNICORN_WORKERS=4          # Number of worker processes (optional)
+LOG_LEVEL=info              # Logging level (optional)
+```
+
+**Dockerfile Command**:
+```dockerfile
+CMD ["gunicorn", "--config", "gunicorn.conf.py", "run:app"]
+```
+
+**Benefits**:
+- ✅ Production-grade performance and stability
+- ✅ Multi-worker concurrency for handling multiple requests
+- ✅ Automatic worker restart on memory leaks
+- ✅ Graceful worker timeout handling
+- ✅ Better resource utilization in cloud environments
+
+**Development vs Production**:
+- **Development**: Use `python run.py` (Flask dev server with debug mode)
+- **Production**: Use `gunicorn --config gunicorn.conf.py run:app` (via Docker/Podman)
+
+---
+
 
 ---
 

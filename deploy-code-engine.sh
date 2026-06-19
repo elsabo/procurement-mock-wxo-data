@@ -10,10 +10,10 @@ YELLOW='\033[1;33m'
 NC='\033[0m' # No Color
 
 # Configuration
-PROJECT_NAME="cemex-procurement"
-APP_NAME="cemex-procurement-api"
-IMAGE_NAME="cemex-procurement"
-REGISTRY_NAMESPACE="cemex-apps"
+PROJECT_NAME="cx-procurement-project"
+APP_NAME="cx-procurement-data"
+IMAGE_NAME="cx-procurement-data"
+REGISTRY_NAMESPACE="wxo-cemex-procurement"
 
 echo -e "${GREEN}========================================${NC}"
 echo -e "${GREEN}CEMEX Procurement - Code Engine Deploy${NC}"
@@ -74,8 +74,9 @@ if [ "$REGISTRY_CHOICE" = "1" ]; then
     echo ""
     echo -e "${YELLOW}Using IBM Container Registry...${NC}"
     
-    # Login to ICR
-    ibmcloud cr login
+    # Login to ICR with Podman client
+    echo -e "${YELLOW}Logging in to IBM Container Registry...${NC}"
+    ibmcloud cr login --client podman
     
     # Check if namespace exists
     if ! ibmcloud cr namespace-list | grep -q "$REGISTRY_NAMESPACE"; then
@@ -85,11 +86,23 @@ if [ "$REGISTRY_CHOICE" = "1" ]; then
     
     IMAGE_URL="us.icr.io/$REGISTRY_NAMESPACE/$IMAGE_NAME:latest"
     
-    # Build and push image
-    echo -e "${YELLOW}Building and pushing image to ICR...${NC}"
-    ibmcloud cr build --tag "$IMAGE_URL" .
+    # Build image locally with Podman
+    echo -e "${YELLOW}Building image with Podman...${NC}"
+    podman build --arch amd64 -t "$IMAGE_URL" .
     
+    # Push image to ICR
+    echo -e "${YELLOW}Pushing image to IBM Container Registry...${NC}"
+    podman push "$IMAGE_URL"
+    
+    # Create registry access secret in Code Engine if it doesn't exist
     REGISTRY_SECRET="icr-secret"
+    echo -e "${YELLOW}Checking registry access secret...${NC}"
+    if ! ibmcloud ce registry get --name "$REGISTRY_SECRET" &> /dev/null; then
+        echo -e "${YELLOW}Creating registry access secret '$REGISTRY_SECRET'...${NC}"
+        ibmcloud ce registry create --name "$REGISTRY_SECRET" --server us.icr.io --username iamapikey --password "$(ibmcloud iam api-key-create cemex-icr-key -d 'API key for CEMEX ICR access' --output json | jq -r '.apikey')"
+    else
+        echo -e "${GREEN}Registry secret '$REGISTRY_SECRET' already exists${NC}"
+    fi
     
 elif [ "$REGISTRY_CHOICE" = "2" ]; then
     # Docker Hub (using Podman)
@@ -99,7 +112,7 @@ elif [ "$REGISTRY_CHOICE" = "2" ]; then
     IMAGE_URL="$DOCKER_USERNAME/$IMAGE_NAME:latest"
     
     echo -e "${YELLOW}Building image with Podman...${NC}"
-    podman build -t "$IMAGE_URL" .
+    podman build --arch amd64 -t "$IMAGE_URL" .
     
     echo -e "${YELLOW}Pushing to Docker Hub with Podman...${NC}"
     podman push "$IMAGE_URL"

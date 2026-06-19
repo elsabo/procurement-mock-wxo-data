@@ -81,6 +81,7 @@ This demo application simulates a complete procurement workflow with:
 - **SQLAlchemy 2.0.23** - ORM
 - **MySQL** - Database (PyMySQL connector)
 - **Flask-CORS** - Cross-origin resource sharing
+- **Gunicorn 21.2.0** - Production WSGI server
 
 ### Additional Libraries
 - **PyMySQL** - MySQL database connector
@@ -89,6 +90,7 @@ This demo application simulates a complete procurement workflow with:
 - **python-dotenv** - Environment management
 
 ### Deployment
+- **Gunicorn** - Production-grade WSGI HTTP server
 - **Podman/Docker** - Containerization
 - **IBM Code Engine** - Cloud platform
 - **IBM Container Registry** - Image storage
