@@ -405,6 +405,15 @@ Quick deployment:
 ./deploy-code-engine.sh
 ```
 
+
+### ⚠️ Apple Silicon (M1/M2/M3) Users
+
+**CRITICAL**: The deployment script automatically handles architecture compatibility:
+- Builds for **AMD64** (Code Engine) even on **ARM64** (Apple Silicon)
+- Uses `podman build --arch amd64` flag (lines 91 & 115 in [`deploy-code-engine.sh`](deploy-code-engine.sh:91))
+- No manual intervention needed
+
+If you encounter "Revision failed" errors, see [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md) for solutions.
 **Note**: The dashboard is automatically included in the container and will be accessible at the root URL (`/`) when deployed.
 
 ## 💻 Development
