@@ -263,3 +263,272 @@ def get_user_subordinates(user_id):
 
 
 # Made with Bob
+
+
+# ============================================================================
+# USER-SPECIFIC ENDPOINTS - Get related entities for a specific user
+# ============================================================================
+
+@users_bp.route('/<int:user_id>/maintenance-orders/requested', methods=['GET'])
+def get_user_requested_maintenance_orders(user_id):
+    """Get all maintenance orders requested by a specific user"""
+    try:
+        from app.models.maintenance_order import MaintenanceOrder
+        
+        user = User.query.get(user_id)
+        if not user:
+            return jsonify({
+                'success': False,
+                'error': 'User not found'
+            }), 404
+        
+        # Get query parameters
+        status = request.args.get('status')
+        start_date = request.args.get('start_date')
+        end_date = request.args.get('end_date')
+        limit = request.args.get('limit', type=int, default=100)
+        offset = request.args.get('offset', type=int, default=0)
+        
+        # Build query
+        query = MaintenanceOrder.query.filter_by(requestor_id=user_id)
+        
+        if status:
+            query = query.filter_by(status=status)
+        
+        if start_date:
+            query = query.filter(MaintenanceOrder.request_date >= start_date)
+        
+        if end_date:
+            query = query.filter(MaintenanceOrder.request_date <= end_date)
+        
+        # Apply pagination
+        query = query.limit(limit).offset(offset)
+        
+        maintenance_orders = query.all()
+        
+        return jsonify({
+            'success': True,
+            'data': [mo.to_dict() for mo in maintenance_orders],
+            'count': len(maintenance_orders)
+        }), 200
+        
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+
+@users_bp.route('/<int:user_id>/maintenance-orders/assigned', methods=['GET'])
+def get_user_assigned_maintenance_orders(user_id):
+    """Get all maintenance orders assigned to a specific user"""
+    try:
+        from app.models.maintenance_order import MaintenanceOrder
+        
+        user = User.query.get(user_id)
+        if not user:
+            return jsonify({
+                'success': False,
+                'error': 'User not found'
+            }), 404
+        
+        # Get query parameters
+        status = request.args.get('status')
+        start_date = request.args.get('start_date')
+        end_date = request.args.get('end_date')
+        limit = request.args.get('limit', type=int, default=100)
+        offset = request.args.get('offset', type=int, default=0)
+        
+        # Build query
+        query = MaintenanceOrder.query.filter_by(assigned_to_id=user_id)
+        
+        if status:
+            query = query.filter_by(status=status)
+        
+        if start_date:
+            query = query.filter(MaintenanceOrder.request_date >= start_date)
+        
+        if end_date:
+            query = query.filter(MaintenanceOrder.request_date <= end_date)
+        
+        # Apply pagination
+        query = query.limit(limit).offset(offset)
+        
+        maintenance_orders = query.all()
+        
+        return jsonify({
+            'success': True,
+            'data': [mo.to_dict() for mo in maintenance_orders],
+            'count': len(maintenance_orders)
+        }), 200
+        
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+
+@users_bp.route('/<int:user_id>/purchase-orders', methods=['GET'])
+def get_user_purchase_orders(user_id):
+    """Get all purchase orders created by a specific user"""
+    try:
+        from app.models.purchase_order import PurchaseOrder
+        
+        user = User.query.get(user_id)
+        if not user:
+            return jsonify({
+                'success': False,
+                'error': 'User not found'
+            }), 404
+        
+        # Get query parameters
+        status = request.args.get('status')
+        order_type = request.args.get('order_type')
+        start_date = request.args.get('start_date')
+        end_date = request.args.get('end_date')
+        limit = request.args.get('limit', type=int, default=100)
+        offset = request.args.get('offset', type=int, default=0)
+        
+        # Build query
+        query = PurchaseOrder.query.filter_by(requestor_id=user_id)
+        
+        if status:
+            query = query.filter_by(status=status)
+        
+        if order_type:
+            query = query.filter_by(order_type=order_type)
+        
+        if start_date:
+            query = query.filter(PurchaseOrder.request_date >= start_date)
+        
+        if end_date:
+            query = query.filter(PurchaseOrder.request_date <= end_date)
+        
+        # Apply pagination
+        query = query.limit(limit).offset(offset)
+        
+        purchase_orders = query.all()
+        
+        return jsonify({
+            'success': True,
+            'data': [po.to_dict() for po in purchase_orders],
+            'count': len(purchase_orders)
+        }), 200
+        
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+
+@users_bp.route('/<int:user_id>/vouchers', methods=['GET'])
+def get_user_vouchers(user_id):
+    """Get all vouchers created by a specific user"""
+    try:
+        from app.models.voucher import Voucher
+        
+        user = User.query.get(user_id)
+        if not user:
+            return jsonify({
+                'success': False,
+                'error': 'User not found'
+            }), 404
+        
+        # Get query parameters
+        status = request.args.get('status')
+        voucher_type = request.args.get('voucher_type')
+        start_date = request.args.get('start_date')
+        end_date = request.args.get('end_date')
+        limit = request.args.get('limit', type=int, default=100)
+        offset = request.args.get('offset', type=int, default=0)
+        
+        # Build query
+        query = Voucher.query.filter_by(user_id=user_id)
+        
+        if status:
+            query = query.filter_by(status=status)
+        
+        if voucher_type:
+            query = query.filter_by(voucher_type=voucher_type)
+        
+        if start_date:
+            query = query.filter(Voucher.voucher_date >= start_date)
+        
+        if end_date:
+            query = query.filter(Voucher.voucher_date <= end_date)
+        
+        # Apply pagination
+        query = query.limit(limit).offset(offset)
+        
+        vouchers = query.all()
+        
+        return jsonify({
+            'success': True,
+            'data': [v.to_dict() for v in vouchers],
+            'count': len(vouchers)
+        }), 200
+        
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+
+@users_bp.route('/<int:user_id>/purchase-requests', methods=['GET'])
+def get_user_purchase_requests(user_id):
+    """Get all purchase requests created by a specific user"""
+    try:
+        from app.models.purchase_request import PurchaseRequest
+        
+        user = User.query.get(user_id)
+        if not user:
+            return jsonify({
+                'success': False,
+                'error': 'User not found'
+            }), 404
+        
+        # Get query parameters
+        status = request.args.get('status')
+        request_type = request.args.get('request_type')
+        start_date = request.args.get('start_date')
+        end_date = request.args.get('end_date')
+        limit = request.args.get('limit', type=int, default=100)
+        offset = request.args.get('offset', type=int, default=0)
+        
+        # Build query
+        query = PurchaseRequest.query.filter_by(requestor_id=user_id)
+        
+        if status:
+            query = query.filter_by(status=status)
+        
+        if request_type:
+            query = query.filter_by(request_type=request_type)
+        
+        if start_date:
+            query = query.filter(PurchaseRequest.request_date >= start_date)
+        
+        if end_date:
+            query = query.filter(PurchaseRequest.request_date <= end_date)
+        
+        # Apply pagination
+        query = query.limit(limit).offset(offset)
+        
+        purchase_requests = query.all()
+        
+        return jsonify({
+            'success': True,
+            'data': [pr.to_dict() for pr in purchase_requests],
+            'count': len(purchase_requests)
+        }), 200
+        
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+
+# Made with Bob

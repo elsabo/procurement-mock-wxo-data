@@ -55,6 +55,10 @@ class Vendor(db.Model):
         secondary="servicevendor",
         back_populates="vendors"
     )
+    purchase_request_vendors: Mapped[list["PurchaseRequestVendor"]] = relationship(
+        "PurchaseRequestVendor",
+        back_populates="vendor"
+    )
     
     def to_dict(self, include_locations=False):
         """Convert model to dictionary"""

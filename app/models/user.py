@@ -72,6 +72,11 @@ class User(db.Model):
         "Voucher",
         back_populates="user"
     )
+    purchase_requests: Mapped[list["PurchaseRequest"]] = relationship(
+        "PurchaseRequest",
+        back_populates="requestor",
+        foreign_keys="PurchaseRequest.requestor_id"
+    )
     
     def to_dict(self, include_location=True):
         """Convert model to dictionary"""

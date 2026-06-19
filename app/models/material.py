@@ -16,6 +16,7 @@ class Material(db.Model):
     internal_code: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
     short_description: Mapped[str] = mapped_column(String(100), nullable=False)
     long_description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    picture_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     unit_of_measure: Mapped[str] = mapped_column(String(20), nullable=False)
     vendor_id: Mapped[int] = mapped_column(
         Integer,
@@ -55,6 +56,10 @@ class Material(db.Model):
         "AgreementMaterial",
         back_populates="material"
     )
+    purchase_request_materials: Mapped[list["PurchaseRequestMaterial"]] = relationship(
+        "PurchaseRequestMaterial",
+        back_populates="material"
+    )
     
     def to_dict(self, include_vendor=True):
         """Convert model to dictionary"""
@@ -63,6 +68,7 @@ class Material(db.Model):
             'internal_code': self.internal_code,
             'short_description': self.short_description,
             'long_description': self.long_description,
+            'picture_url': self.picture_url,
             'unit_of_measure': self.unit_of_measure,
             'vendor_id': self.vendor_id,
             'created_at': self.created_at.isoformat() if self.created_at else None,

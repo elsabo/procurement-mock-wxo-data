@@ -13,6 +13,12 @@ from app.models.purchase_order import (
     PurchaseOrderMaterial,
     PurchaseOrderService
 )
+from app.models.purchase_request import (
+    PurchaseRequest,
+    PurchaseRequestVendor,
+    PurchaseRequestMaterial,
+    PurchaseRequestService
+)
 from app.models.voucher import Voucher
 from app.models.agreement import Agreement, AgreementMaterial, AgreementService
 
@@ -30,6 +36,10 @@ __all__ = [
     'PurchaseOrder',
     'PurchaseOrderMaterial',
     'PurchaseOrderService',
+    'PurchaseRequest',
+    'PurchaseRequestVendor',
+    'PurchaseRequestMaterial',
+    'PurchaseRequestService',
     'Voucher',
     'Agreement',
     'AgreementMaterial',

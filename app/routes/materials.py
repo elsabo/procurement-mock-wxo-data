@@ -107,6 +107,7 @@ def create_material():
             internal_code=data['internal_code'],
             short_description=data['short_description'],
             long_description=data.get('long_description'),
+            picture_url=data.get('picture_url'),
             unit_of_measure=data['unit_of_measure'],
             vendor_id=data['vendor_id']
         )
@@ -158,6 +159,9 @@ def update_material(material_id):
         
         if 'long_description' in data:
             material.long_description = data['long_description']
+        
+        if 'picture_url' in data:
+            material.picture_url = data['picture_url']
         
         if 'unit_of_measure' in data:
             material.unit_of_measure = data['unit_of_measure']

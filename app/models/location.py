@@ -63,6 +63,10 @@ class Location(db.Model):
         "Agreement",
         back_populates="location"
     )
+    purchase_requests: Mapped[list["PurchaseRequest"]] = relationship(
+        "PurchaseRequest",
+        back_populates="location"
+    )
     
     def to_dict(self):
         """Convert model to dictionary"""

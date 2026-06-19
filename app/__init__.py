@@ -45,6 +45,7 @@ def create_app(config_name=None):
     from app.routes.services import services_bp
     from app.routes.maintenance_orders import maintenance_orders_bp
     from app.routes.purchase_orders import purchase_orders_bp
+    from app.routes.purchase_requests import purchase_requests_bp
     from app.routes.vouchers import vouchers_bp
     from app.routes.agreements import agreements_bp
     
@@ -60,6 +61,7 @@ def create_app(config_name=None):
     app.register_blueprint(services_bp)
     app.register_blueprint(maintenance_orders_bp)
     app.register_blueprint(purchase_orders_bp)
+    app.register_blueprint(purchase_requests_bp)
     app.register_blueprint(vouchers_bp)
     app.register_blueprint(agreements_bp)
     

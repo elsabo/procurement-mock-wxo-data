@@ -51,6 +51,10 @@ class Service(db.Model):
         "AgreementService",
         back_populates="service"
     )
+    purchase_request_services: Mapped[list["PurchaseRequestService"]] = relationship(
+        "PurchaseRequestService",
+        back_populates="service"
+    )
     
     def to_dict(self, include_vendors=False):
         """Convert model to dictionary"""
