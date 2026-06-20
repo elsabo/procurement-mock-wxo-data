@@ -1,19 +1,22 @@
 # CEMEX Procurement Management System - Project Context
 
-**Last Updated**: 2026-06-18  
-**Status**: Production Ready  
-**Version**: 1.0.0
+**Last Updated**: 2026-06-19
+**Status**: Production Ready with Enhanced Features
+**Version**: 1.1.0
 
 ---
 
 ## 📋 Project Overview
 
 ### Purpose
-A complete procurement management system for CEMEX (Mexican building materials company) that manages vendors, materials, services, inventory, maintenance orders, purchase orders, vouchers, and agreements across multiple locations.
+A complete procurement management system for CEMEX (Mexican building materials company) that manages vendors, materials, services, inventory, maintenance orders, purchase orders, purchase requests, vouchers, and agreements across multiple locations.
 
 ### Key Features
 - **Web Dashboard**: HTMX-powered UI with CEMEX brand styling
-- **REST API**: Complete CRUD operations for 10 core entities
+- **REST API**: Complete CRUD operations for 11 core entities (60+ endpoints)
+- **Purchase Request System**: Multi-vendor quote comparison and approval workflow
+- **Material Pictures**: Image URL support for materials catalog
+- **User-Specific Endpoints**: Personalized data retrieval with filtering and pagination
 - **QR Code System**: Voucher generation and validation
 - **Real-time Inventory**: Low-stock alerts and tracking
 - **Workflow Management**: Maintenance and purchase order tracking
@@ -39,8 +42,9 @@ A complete procurement management system for CEMEX (Mexican building materials c
 - **MySQL** - Hosted on IBM Cloud TechZone
 - **Host**: `na4.services.cloud.techzone.ibm.com:24398`
 - **Database**: `cx_procurement`
-- **Schema**: 17 tables (10 main + 7 junction tables)
+- **Schema**: 21 tables (11 main + 10 junction tables)
 - **Character Set**: utf8mb4 with utf8mb4_unicode_ci collation
+- **Migrations**: Incremental SQL scripts in `database/migrations/`
 
 ### Deployment
 - **WSGI Server**: Gunicorn with multi-worker configuration
@@ -56,6 +60,8 @@ A complete procurement management system for CEMEX (Mexican building materials c
 ---
 
 ## 🗄️ Database Entities
+
+### Core Entities (11 Total)
 
 ### 1. Location
 **Purpose**: Track physical locations (plants, warehouses, offices, distribution centers)
@@ -76,7 +82,14 @@ A complete procurement management system for CEMEX (Mexican building materials c
 - `manager_id` (FK → User), `location_id` (FK → Location)
 - `created_at`, `updated_at`
 
-**Relationships**: Manager (self-referential), Location, Maintenance Orders, Purchase Orders, Vouchers
+**Relationships**: Manager (self-referential), Location, Maintenance Orders, Purchase Orders, Purchase Requests, Vouchers
+
+**New User-Specific Endpoints** (v1.1.0):
+- GET /api/users/{id}/maintenance-orders/requested
+- GET /api/users/{id}/maintenance-orders/assigned
+- GET /api/users/{id}/purchase-orders
+- GET /api/users/{id}/vouchers
+- GET /api/users/{id}/purchase-requests
 
 ### 3. Vendor
 **Purpose**: Supplier information and location associations
@@ -89,15 +102,17 @@ A complete procurement management system for CEMEX (Mexican building materials c
 **Relationships**: Materials, Services, Locations (many-to-many)
 
 ### 4. Material
-**Purpose**: Material catalog with specifications and vendor tracking
+**Purpose**: Material catalog with specifications, vendor tracking, and image support
 
 **Fields**:
 - `material_id` (PK)
-- `internal_code` (unique), `short_description`, `long_description`, `unit_of_measure`
+- `internal_code` (unique), `picture_url` (NEW in v1.1.0), `short_description`, `long_description`, `unit_of_measure`
 - `vendor_id` (FK → Vendor)
 - `created_at`, `updated_at`
 
-**Relationships**: Vendor, Inventory, Purchase Orders, Maintenance Orders, Agreements
+**Relationships**: Vendor, Inventory, Purchase Orders, Purchase Requests, Maintenance Orders, Agreements
+
+**Enhancement** (v1.1.0): Added `picture_url` field for material images
 
 ### 5. Service
 **Purpose**: Service offerings catalog
@@ -178,9 +193,39 @@ A complete procurement management system for CEMEX (Mexican building materials c
 
 **Relationships**: Location, Materials (many-to-many), Services (many-to-many)
 
+### 11. Purchase Request (NEW in v1.1.0)
+**Purpose**: Pre-procurement phase with multi-vendor quote comparison and approval workflow
+
+**Fields**:
+- `purchase_request_id` (PK)
+- `requestor_id` (FK → User), `request_type` (Material/Service)
+- `title`, `description`, `justification`
+- `estimated_budget`, `required_by_date`
+- `status` (Draft, Pending Quotes, Quotes Received, Approved, Rejected, Converted)
+- `created_at`, `updated_at`
+
+**Statuses**: Draft → Pending Quotes → Quotes Received → Approved/Rejected → Converted (to PO)
+
+**Relationships**:
+- Requestor (User)
+- Materials (many-to-many via purchaserequestmaterials)
+- Services (many-to-many via purchaserequestservices)
+- Vendors (many-to-many via purchaserequestvendors with quote tracking)
+
+**Junction Tables**:
+- `purchaserequestmaterials`: Links requests to materials with quantities
+- `purchaserequestservices`: Links requests to services with descriptions
+- `purchaserequestvendors`: Tracks vendor quotes with status, price, date, and notes
+
+**Business Logic**:
+- Multi-vendor quote comparison
+- Quote status tracking (Pending, Received, Selected, Declined)
+- Approval workflow
+- Automatic conversion to Purchase Order with selected vendor
+
 ---
 
-## 🔌 API Endpoints
+## 🔌 API Endpoints (60+ Total)
 
 ### Base URL
 - **Local**: `http://localhost:8080`
@@ -315,6 +360,44 @@ DELETE /api/agreements/<id>        # Delete agreement
 POST   /api/agreements/<id>/materials # Add material to agreement
 POST   /api/agreements/<id>/services  # Add service to agreement
 ```
+
+### Purchase Request Endpoints (`/api/purchase-requests`) - NEW in v1.1.0
+
+```
+GET    /api/purchase-requests      # List all requests (filter: ?status=Approved&request_type=Material)
+GET    /api/purchase-requests/<id> # Get single request with vendor quotes
+POST   /api/purchase-requests      # Create request
+PUT    /api/purchase-requests/<id> # Update request
+DELETE /api/purchase-requests/<id> # Delete request
+POST   /api/purchase-requests/<id>/vendors # Add vendor to request
+PUT    /api/purchase-requests/<id>/vendors/<vendor_id> # Update vendor quote
+DELETE /api/purchase-requests/<id>/vendors/<vendor_id> # Remove vendor
+GET    /api/purchase-requests/<id>/vendors # List vendors for request
+POST   /api/purchase-requests/<id>/approve # Approve request
+POST   /api/purchase-requests/<id>/convert-to-po # Convert to purchase order
+```
+
+**Key Features**:
+- Multi-vendor quote tracking with status management
+- Quote comparison (Pending, Received, Selected, Declined)
+- Approval workflow
+- Automatic PO conversion with selected vendor
+
+### User-Specific Endpoints - NEW in v1.1.0
+
+```
+GET    /api/users/<id>/maintenance-orders/requested  # User's requested maintenance orders
+GET    /api/users/<id>/maintenance-orders/assigned   # User's assigned maintenance orders
+GET    /api/users/<id>/purchase-orders               # User's purchase orders
+GET    /api/users/<id>/vouchers                      # User's vouchers
+GET    /api/users/<id>/purchase-requests             # User's purchase requests
+```
+
+**All user-specific endpoints support**:
+- Status filtering: `?status=Pending`
+- Date range filtering: `?start_date=2024-01-01&end_date=2024-12-31`
+- Pagination: `?limit=20&offset=0`
+- Response includes total count for pagination UI
 
 ### Dashboard Pages (HTMX)
 
@@ -487,7 +570,10 @@ cemex-procurement-db/
 │       ├── qr_generator.py     # QR code generation
 │       └── validators.py       # Input validation
 ├── database/
-│   └── init_mysql_lowercase.sql # MySQL schema with sample data
+│   ├── init_mysql_lowercase.sql # MySQL schema with sample data
+│   └── migrations/              # Database migration scripts
+│       ├── 001_add_purchase_requests.sql  # Purchase request system
+│       └── 002_add_material_pictures.sql  # Material image support
 ├── docs/
 │   ├── CEMEX_Procurement_System_Plan.md
 │   └── CEMEX_Architecture_Diagram.md
@@ -590,12 +676,34 @@ CEMEX Style Guide: https://cemex.design/styleguide/summary
 ### Known Issues
 - None currently
 
+### Recent Enhancements (v1.1.0 - 2026-06-19)
+
+#### 1. Purchase Request System
+- **4 new database tables**: purchaserequests, purchaserequestmaterials, purchaserequestservices, purchaserequestvendors
+- **11 new API endpoints** for complete purchase request lifecycle
+- **Multi-vendor quote comparison** with status tracking
+- **Approval workflow**: Draft → Pending Quotes → Quotes Received → Approved → Converted
+- **Automatic PO conversion** with selected vendor
+- **18 sample purchase requests** with 40+ vendor quotes
+
+#### 2. Material Pictures
+- Added `picture_url` field to materials table (VARCHAR(500), nullable)
+- Updated Material model and API endpoints
+- Sample data includes 10 materials with image URLs
+
+#### 3. User-Specific Endpoints
+- **5 new endpoints** for personalized data retrieval
+- Support for filtering by status, date ranges
+- Pagination support (limit/offset)
+- Total count in responses for UI pagination
+
 ### Future Enhancements
 - Task 2: Generate more sample data via API payloads (pending)
+- Dashboard integration for purchase requests
 - User authentication and authorization
 - File upload for materials/services
 - Advanced reporting and analytics
-- Email notifications for low stock
+- Email notifications for low stock and approvals
 - Audit logging for all changes
 ## 🚀 Production Server Configuration
 
