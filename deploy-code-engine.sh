@@ -3,6 +3,14 @@
 
 set -e
 
+# Load environment variables from .env file
+if [ -f .env ]; then
+    source .env
+    echo "Loaded configuration from .env file"
+else
+    echo "Warning: .env file not found, using defaults"
+fi
+
 # Colors for output
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -123,28 +131,44 @@ else
     exit 1
 fi
 
-# Get database configuration
+# Get database configuration (use .env values as defaults)
 echo ""
-echo -e "${YELLOW}Database Configuration:${NC}"
-read -p "Database Host (default: na4.services.cloud.techzone.ibm.com): " DB_HOST
-DB_HOST=${DB_HOST:-na4.services.cloud.techzone.ibm.com}
-
-read -p "Database Port (default: 24398): " DB_PORT
-DB_PORT=${DB_PORT:-24398}
-
-read -p "Database Name (default: cx_procurement): " DB_NAME
-DB_NAME=${DB_NAME:-cx_procurement}
-
-read -p "Database User (default: root): " DB_USER
-DB_USER=${DB_USER:-root}
-
-read -sp "Database Password: " DB_PASSWORD
+echo -e "${YELLOW}Database Configuration (from .env):${NC}"
+echo "  Host: ${MYSQL_HOSTNAME}"
+echo "  Port: ${MYSQL_PORT}"
+echo "  Database: ${MYSQL_DATABASE}"
+echo "  User: ${MYSQL_USERNAME}"
 echo ""
+read -p "Use these values? (Y/n): " USE_ENV_CONFIG
+USE_ENV_CONFIG=${USE_ENV_CONFIG:-Y}
 
-read -p "Flask Secret Key (press Enter to generate): " SECRET_KEY
-if [ -z "$SECRET_KEY" ]; then
-    SECRET_KEY=$(openssl rand -hex 32)
-    echo -e "${GREEN}Generated secret key${NC}"
+if [[ "$USE_ENV_CONFIG" =~ ^[Yy]$ ]]; then
+    DB_HOST=${MYSQL_HOSTNAME}
+    DB_PORT=${MYSQL_PORT}
+    DB_NAME=${MYSQL_DATABASE}
+    DB_USER=${MYSQL_USERNAME}
+    DB_PASSWORD=${MYSQL_PASSWORD}
+    echo -e "${GREEN}Using configuration from .env file${NC}"
+else
+    read -p "Database Host: " DB_HOST
+    read -p "Database Port: " DB_PORT
+    read -p "Database Name: " DB_NAME
+    read -p "Database User: " DB_USER
+    read -sp "Database Password: " DB_PASSWORD
+    echo ""
+fi
+
+# Secret key configuration
+if [ -n "$SECRET_KEY" ] && [ "$SECRET_KEY" != "dev-secret-key-change-in-production" ]; then
+    echo -e "${GREEN}Using SECRET_KEY from .env file${NC}"
+else
+    read -p "Flask Secret Key (press Enter to generate): " INPUT_SECRET_KEY
+    if [ -z "$INPUT_SECRET_KEY" ]; then
+        SECRET_KEY=$(openssl rand -hex 32)
+        echo -e "${GREEN}Generated new secret key${NC}"
+    else
+        SECRET_KEY=$INPUT_SECRET_KEY
+    fi
 fi
 
 # Check if application exists
