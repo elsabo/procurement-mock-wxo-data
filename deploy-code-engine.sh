@@ -41,22 +41,44 @@ if ! ibmcloud plugin list | grep -q "code-engine"; then
     ibmcloud plugin install code-engine -f
 fi
 
-# Login check
+# Login check - use resource groups as the actual test
 echo -e "${YELLOW}Checking IBM Cloud login status...${NC}"
-if ! ibmcloud target &> /dev/null; then
-    echo -e "${YELLOW}Please login to IBM Cloud:${NC}"
-    ibmcloud login --sso
+if ! ibmcloud resource groups &> /dev/null; then
+    echo -e "${YELLOW}Not logged in. Please login to IBM Cloud:${NC}"
+    echo ""
+    if ! ibmcloud login --sso; then
+        echo -e "${RED}Login failed. Please try again.${NC}"
+        exit 1
+    fi
+    echo -e "${GREEN}✓ Login successful${NC}"
+    echo ""
 fi
+
+# Verify we can list resource groups (confirms we're actually logged in)
+echo -e "${YELLOW}Verifying authentication...${NC}"
+if ! ibmcloud resource groups &> /dev/null; then
+    echo -e "${RED}Error: Authentication failed${NC}"
+    echo "Please login manually: ibmcloud login --sso"
+    exit 1
+fi
+
+echo -e "${GREEN}✓ Authenticated to IBM Cloud${NC}"
 
 # Select resource group
 echo ""
 echo -e "${YELLOW}Available resource groups:${NC}"
 ibmcloud resource groups
+
 echo ""
 read -p "Enter your resource group name (or press Enter for 'default'): " RESOURCE_GROUP
 RESOURCE_GROUP=${RESOURCE_GROUP:-default}
 
-ibmcloud target -g "$RESOURCE_GROUP"
+if ! ibmcloud target -g "$RESOURCE_GROUP"; then
+    echo -e "${RED}Error: Failed to target resource group '$RESOURCE_GROUP'${NC}"
+    exit 1
+fi
+
+echo -e "${GREEN}✓ Targeted resource group: $RESOURCE_GROUP${NC}"
 
 # Check if project exists, create if not
 echo ""
