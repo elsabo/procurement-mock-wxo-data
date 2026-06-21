@@ -16,27 +16,39 @@ class Config:
     DEBUG = False
     TESTING = False
     
-    # Database settings - MySQL
-    # Support both MYSQL_* and DB_* environment variable names
-    MYSQL_HOSTNAME = os.getenv('DB_HOST', os.getenv('MYSQL_HOSTNAME', 'localhost'))
-    MYSQL_PORT = os.getenv('DB_PORT', os.getenv('MYSQL_PORT', '3306'))
-    MYSQL_DATABASE = os.getenv('DB_NAME', os.getenv('MYSQL_DATABASE', 'cx_procurement'))
-    MYSQL_USERNAME = os.getenv('DB_USER', os.getenv('MYSQL_USERNAME', 'root'))
-    MYSQL_PASSWORD = os.getenv('DB_PASSWORD', os.getenv('MYSQL_PASSWORD', ''))
+    # Database settings - IBM DB2
+    # Support both DB2_* and DB_* environment variable names for flexibility
+    DB2_HOSTNAME = os.getenv('DB2_HOST', os.getenv('DB_HOST', 'localhost'))
+    DB2_PORT = os.getenv('DB2_PORT', os.getenv('DB_PORT', '50000'))
+    DB2_DATABASE = os.getenv('DB2_DATABASE', os.getenv('DB_NAME', 'cxprocdb'))
+    DB2_USERNAME = os.getenv('DB2_USER', os.getenv('DB_USER', 'db2inst1'))
+    DB2_PASSWORD = os.getenv('DB2_PASSWORD', os.getenv('DB_PASSWORD', ''))
+    DB2_PROTOCOL = os.getenv('DB2_PROTOCOL', 'TCPIP')
+    DB2_SECURITY = os.getenv('DB2_SECURITY', '')  # Set to 'SSL' for production
     
     # SQLAlchemy settings
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SQLALCHEMY_ECHO = False
     
-    # Build MySQL connection string
+    # Build DB2 connection string
     def __init__(self):
         """Initialize config and build database URI"""
         super().__init__()
-        self.SQLALCHEMY_DATABASE_URI = (
-            f"mysql+pymysql://{self.MYSQL_USERNAME}:{self.MYSQL_PASSWORD}"
-            f"@{self.MYSQL_HOSTNAME}:{self.MYSQL_PORT}/{self.MYSQL_DATABASE}"
-            f"?charset=utf8mb4"
-        )
+        
+        # Build connection string based on security setting
+        if self.DB2_SECURITY == 'SSL':
+            # Production DB2 SaaS with SSL
+            self.SQLALCHEMY_DATABASE_URI = (
+                f"db2+ibm_db://{self.DB2_USERNAME}:{self.DB2_PASSWORD}"
+                f"@{self.DB2_HOSTNAME}:{self.DB2_PORT}/{self.DB2_DATABASE}"
+                f";PROTOCOL={self.DB2_PROTOCOL};SECURITY={self.DB2_SECURITY};"
+            )
+        else:
+            # Local DB2 container without SSL
+            self.SQLALCHEMY_DATABASE_URI = (
+                f"db2+ibm_db://{self.DB2_USERNAME}:{self.DB2_PASSWORD}"
+                f"@{self.DB2_HOSTNAME}:{self.DB2_PORT}/{self.DB2_DATABASE}"
+            )
     
     # CORS settings
     CORS_ORIGINS = os.getenv('CORS_ORIGINS', '*').split(',')

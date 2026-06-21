@@ -16,7 +16,7 @@ class PurchaseOrder(db.Model):
     purchase_order_id: Mapped[int] = mapped_column(primary_key=True)
     requestor_id: Mapped[int] = mapped_column(
         Integer,
-        ForeignKey('user.user_id', ondelete='RESTRICT'),
+        ForeignKey('users.user_id', ondelete='RESTRICT'),
         nullable=False
     )
     location_id: Mapped[int] = mapped_column(

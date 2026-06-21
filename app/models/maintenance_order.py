@@ -20,12 +20,12 @@ class MaintenanceOrder(db.Model):
     equipment_name: Mapped[str] = mapped_column(String(100), nullable=False)
     requestor_id: Mapped[int] = mapped_column(
         Integer,
-        ForeignKey('user.user_id', ondelete='RESTRICT'),
+        ForeignKey('users.user_id', ondelete='RESTRICT'),
         nullable=False
     )
     assigned_to_id: Mapped[int | None] = mapped_column(
         Integer,
-        ForeignKey('user.user_id', ondelete='SET NULL'),
+        ForeignKey('users.user_id', ondelete='SET NULL'),
         nullable=True
     )
     location_id: Mapped[int] = mapped_column(

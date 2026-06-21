@@ -16,7 +16,7 @@ class PurchaseRequest(db.Model):
     purchase_request_id: Mapped[int] = mapped_column(primary_key=True)
     requestor_id: Mapped[int] = mapped_column(
         Integer,
-        ForeignKey('user.user_id', ondelete='RESTRICT'),
+        ForeignKey('users.user_id', ondelete='RESTRICT'),
         nullable=False
     )
     location_id: Mapped[int] = mapped_column(
@@ -25,21 +25,20 @@ class PurchaseRequest(db.Model):
         nullable=False
     )
     request_type: Mapped[str] = mapped_column(
-        Enum('Material', 'Service', name='request_type_enum'),
+        String(20),
         nullable=False
     )
     request_date: Mapped[date] = mapped_column(Date, nullable=False)
     required_by_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     justification: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[str] = mapped_column(
-        Enum('Draft', 'Pending Quotes', 'Quotes Received', 'Approved', 'Rejected', 'Converted', 
-             name='pr_status_enum'),
+        String(20),
         nullable=False,
         default='Draft'
     )
     approved_by_id: Mapped[int | None] = mapped_column(
         Integer,
-        ForeignKey('user.user_id', ondelete='SET NULL'),
+        ForeignKey('users.user_id', ondelete='SET NULL'),
         nullable=True
     )
     approval_date: Mapped[date | None] = mapped_column(Date, nullable=True)
@@ -189,7 +188,7 @@ class PurchaseRequestVendor(db.Model):
         nullable=False
     )
     quote_status: Mapped[str] = mapped_column(
-        Enum('Pending', 'Received', 'Declined', 'Selected', name='quote_status_enum'),
+        String(20),
         nullable=False,
         default='Pending'
     )

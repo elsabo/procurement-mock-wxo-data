@@ -10,7 +10,7 @@ from app.database import db
 class User(db.Model):
     """User model for system users"""
     
-    __tablename__ = 'user'
+    __tablename__ = 'users'
     
     user_id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
@@ -18,7 +18,7 @@ class User(db.Model):
     role: Mapped[str] = mapped_column(String(50), nullable=False)
     manager_id: Mapped[int | None] = mapped_column(
         Integer,
-        ForeignKey('user.user_id', ondelete='SET NULL'),
+        ForeignKey('users.user_id', ondelete='SET NULL'),
         nullable=True
     )
     location_id: Mapped[int] = mapped_column(

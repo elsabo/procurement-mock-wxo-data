@@ -1,0 +1,411 @@
+-- CEMEX Procurement Management System - DB2 Database Initialization Script
+-- UPPERCASE TABLE nameS for DB2 compatibility
+-- Supports both local DB2 container and IBM Cloud DB2 SaaS
+
+-- ============================================================================
+-- DROP TABLES (in reverse order of dependencies)
+-- ============================================================================
+
+-- Drop junction tables first
+DROP TABLE IF EXISTS agreementservices;
+DROP TABLE IF EXISTS agreementmaterials;
+DROP TABLE IF EXISTS purchaserequestservices;
+DROP TABLE IF EXISTS purchaserequestmaterials;
+DROP TABLE IF EXISTS purchaserequestvendors;
+DROP TABLE IF EXISTS purchaseorderservices;
+DROP TABLE IF EXISTS purchaseordermaterials;
+DROP TABLE IF EXISTS maintenanceordermaterials;
+DROP TABLE IF EXISTS servicevendor;
+DROP TABLE IF EXISTS vendorlocation;
+
+-- Drop main tables
+DROP TABLE IF EXISTS vouchers;
+DROP TABLE IF EXISTS agreements;
+DROP TABLE IF EXISTS purchaserequests;
+DROP TABLE IF EXISTS purchaseorders;
+DROP TABLE IF EXISTS maintenanceorders;
+DROP TABLE IF EXISTS inventory;
+DROP TABLE IF EXISTS services;
+DROP TABLE IF EXISTS materials;
+DROP TABLE IF EXISTS vendor;
+DROP TABLE IF EXISTS user;
+DROP TABLE IF EXISTS location;
+
+-- ============================================================================
+-- CORE ENTITIES
+-- ============================================================================
+
+-- Location Table (Plants and Offices)
+CREATE TABLE location (
+    location_id INTEGER NOT NULL GENERATED ALWAYS AS IDENTITY (START WITH 1 INCREMENT BY 1),
+    name VARCHAR(100) NOT NULL,
+    address VARCHAR(255) NOT NULL,
+    city VARCHAR(100),
+    state VARCHAR(100),
+    country VARCHAR(100) DEFAULT 'Mexico',
+    postal_code VARCHAR(20),
+    location_type VARCHAR(20) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT TIMESTAMP,
+    PRIMARY KEY (location_id),
+    CONSTRAINT CHK_location_type CHECK (location_type IN ('Office', 'Plant'))
+);
+
+CREATE INDEX IDX_location_type ON location(location_type);
+CREATE INDEX IDX_LOCATION_city ON location(city);
+
+-- User Table
+CREATE TABLE user (
+    user_id INTEGER NOT NULL GENERATED ALWAYS AS IDENTITY (START WITH 1 INCREMENT BY 1),
+    name VARCHAR(100) NOT NULL,
+    email VARCHAR(100),
+    role VARCHAR(50) NOT NULL,
+    manager_id INTEGER,
+    location_id INTEGER NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT TIMESTAMP,
+    PRIMARY KEY (user_id),
+    FOREIGN KEY (manager_id) REFERENCES user(user_id) ON DELETE SET NULL,
+    FOREIGN KEY (location_id) REFERENCES location(location_id) ON DELETE RESTRICT
+);
+
+CREATE INDEX IDX_USER_LOCATION ON user(location_id);
+CREATE INDEX IDX_USER_MANAGER ON user(manager_id);
+CREATE INDEX IDX_USER_role ON user(role);
+
+-- Vendor Table
+CREATE TABLE vendor (
+    vendor_id INTEGER NOT NULL GENERATED ALWAYS AS IDENTITY (START WITH 1 INCREMENT BY 1),
+    VENDOR_name VARCHAR(200) NOT NULL,
+    CONTACT_name VARCHAR(100),
+    CONTACT_email VARCHAR(100),
+    contact_phone VARCHAR(20),
+    address VARCHAR(255),
+    city VARCHAR(100),
+    state VARCHAR(100),
+    country VARCHAR(100) DEFAULT 'Mexico',
+    created_at TIMESTAMP DEFAULT CURRENT TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT TIMESTAMP,
+    PRIMARY KEY (vendor_id)
+);
+
+CREATE INDEX IDX_VENDOR_name ON vendor(VENDOR_name);
+
+-- VendorLocation Junction Table (Many-to-Many: Vendor <-> Location)
+CREATE TABLE vendorlocation (
+    VENDOR_location_id INTEGER NOT NULL GENERATED ALWAYS AS IDENTITY (START WITH 1 INCREMENT BY 1),
+    vendor_id INTEGER NOT NULL,
+    location_id INTEGER NOT NULL,
+    PRIMARY KEY (VENDOR_location_id),
+    FOREIGN KEY (vendor_id) REFERENCES vendor(vendor_id) ON DELETE CASCADE,
+    FOREIGN KEY (location_id) REFERENCES location(location_id) ON DELETE CASCADE,
+    UNIQUE (vendor_id, location_id)
+);
+
+-- Materials Table
+CREATE TABLE materials (
+    MATERIAL_ID INTEGER NOT NULL GENERATED ALWAYS AS IDENTITY (START WITH 1 INCREMENT BY 1),
+    INTERNAL_CODE VARCHAR(50) NOT NULL UNIQUE,
+    SHORT_DESCRIPTION VARCHAR(100) NOT NULL,
+    LONG_DESCRIPTION CLOB,
+    PICTURE_URL VARCHAR(500),
+    UNIT_OF_MEASURE VARCHAR(20) NOT NULL,
+    vendor_id INTEGER NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT TIMESTAMP,
+    PRIMARY KEY (MATERIAL_ID),
+    FOREIGN KEY (vendor_id) REFERENCES vendor(vendor_id) ON DELETE RESTRICT
+);
+
+CREATE INDEX IDX_materials_CODE ON materials(INTERNAL_CODE);
+CREATE INDEX IDX_materials_VENDOR ON materials(vendor_id);
+
+-- Services Table
+CREATE TABLE services (
+    SERVICE_ID INTEGER NOT NULL GENERATED ALWAYS AS IDENTITY (START WITH 1 INCREMENT BY 1),
+    SHORT_DESCRIPTION VARCHAR(100) NOT NULL,
+    LONG_DESCRIPTION CLOB,
+    created_at TIMESTAMP DEFAULT CURRENT TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT TIMESTAMP,
+    PRIMARY KEY (SERVICE_ID)
+);
+
+-- ServiceVendor Junction Table (Many-to-Many: Service <-> Vendor)
+CREATE TABLE servicevendor (
+    SERVICE_vendor_id INTEGER NOT NULL GENERATED ALWAYS AS IDENTITY (START WITH 1 INCREMENT BY 1),
+    SERVICE_ID INTEGER NOT NULL,
+    vendor_id INTEGER NOT NULL,
+    PRIMARY KEY (SERVICE_vendor_id),
+    FOREIGN KEY (SERVICE_ID) REFERENCES services(SERVICE_ID) ON DELETE CASCADE,
+    FOREIGN KEY (vendor_id) REFERENCES vendor(vendor_id) ON DELETE CASCADE,
+    UNIQUE (SERVICE_ID, vendor_id)
+);
+
+-- Inventory Table
+CREATE TABLE inventory (
+    inventory_ID INTEGER NOT NULL GENERATED ALWAYS AS IDENTITY (START WITH 1 INCREMENT BY 1),
+    MATERIAL_ID INTEGER NOT NULL,
+    location_id INTEGER NOT NULL,
+    QUANTITY DECIMAL(10,2) NOT NULL DEFAULT 0,
+    REORDER_POINT DECIMAL(10,2) NOT NULL,
+    LAST_UPDATED TIMESTAMP DEFAULT CURRENT TIMESTAMP,
+    PRIMARY KEY (inventory_ID),
+    FOREIGN KEY (MATERIAL_ID) REFERENCES materials(MATERIAL_ID) ON DELETE RESTRICT,
+    FOREIGN KEY (location_id) REFERENCES location(location_id) ON DELETE RESTRICT,
+    UNIQUE (MATERIAL_ID, location_id)
+);
+
+CREATE INDEX IDX_inventory_MATERIAL ON inventory(MATERIAL_ID);
+CREATE INDEX IDX_inventory_LOCATION ON inventory(location_id);
+CREATE INDEX IDX_inventory_LOW_STOCK ON inventory(QUANTITY, REORDER_POINT);
+
+-- ============================================================================
+-- OPERATIONAL ENTITIES
+-- ============================================================================
+
+-- MaintenanceOrders Table
+CREATE TABLE maintenanceorders (
+    MAINTENANCE_ORDER_ID INTEGER NOT NULL GENERATED ALWAYS AS IDENTITY (START WITH 1 INCREMENT BY 1),
+    ORDER_name VARCHAR(100) NOT NULL,
+    SHORT_DESCRIPTION VARCHAR(200) NOT NULL,
+    LONG_DESCRIPTION CLOB,
+    EQUIPMENT_name VARCHAR(100) NOT NULL,
+    REQUESTOR_ID INTEGER NOT NULL,
+    ASSIGNED_TO_ID INTEGER,
+    location_id INTEGER NOT NULL,
+    REQUEST_DATE DATE NOT NULL,
+    EXECUTION_DATE DATE,
+    STATUS VARCHAR(20) DEFAULT 'Pending',
+    created_at TIMESTAMP DEFAULT CURRENT TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT TIMESTAMP,
+    PRIMARY KEY (MAINTENANCE_ORDER_ID),
+    FOREIGN KEY (REQUESTOR_ID) REFERENCES user(user_id) ON DELETE RESTRICT,
+    FOREIGN KEY (ASSIGNED_TO_ID) REFERENCES user(user_id) ON DELETE SET NULL,
+    FOREIGN KEY (location_id) REFERENCES location(location_id) ON DELETE RESTRICT,
+    CONSTRAINT CHK_MO_STATUS CHECK (STATUS IN ('Pending', 'In Progress', 'Completed', 'Cancelled'))
+);
+
+CREATE INDEX IDX_MO_REQUESTOR ON maintenanceorders(REQUESTOR_ID);
+CREATE INDEX IDX_MO_ASSIGNED ON maintenanceorders(ASSIGNED_TO_ID);
+CREATE INDEX IDX_MO_LOCATION ON maintenanceorders(location_id);
+CREATE INDEX IDX_MO_STATUS ON maintenanceorders(STATUS);
+CREATE INDEX IDX_MO_REQUEST_DATE ON maintenanceorders(REQUEST_DATE);
+
+-- MaintenanceOrderMaterials Junction Table
+CREATE TABLE maintenanceordermaterials (
+    MO_MATERIAL_ID INTEGER NOT NULL GENERATED ALWAYS AS IDENTITY (START WITH 1 INCREMENT BY 1),
+    MAINTENANCE_ORDER_ID INTEGER NOT NULL,
+    MATERIAL_ID INTEGER NOT NULL,
+    QUANTITY_USED DECIMAL(10,2) NOT NULL,
+    PRIMARY KEY (MO_MATERIAL_ID),
+    FOREIGN KEY (MAINTENANCE_ORDER_ID) REFERENCES maintenanceorders(MAINTENANCE_ORDER_ID) ON DELETE CASCADE,
+    FOREIGN KEY (MATERIAL_ID) REFERENCES materials(MATERIAL_ID) ON DELETE RESTRICT
+);
+
+-- PurchaseOrders Table
+CREATE TABLE purchaseorders (
+    PURCHASE_ORDER_ID INTEGER NOT NULL GENERATED ALWAYS AS IDENTITY (START WITH 1 INCREMENT BY 1),
+    REQUESTOR_ID INTEGER NOT NULL,
+    location_id INTEGER NOT NULL,
+    ORDER_TYPE VARCHAR(20) NOT NULL,
+    REQUEST_DATE DATE NOT NULL,
+    FULFILLMENT_DATE DATE,
+    TOTAL_COST DECIMAL(12,2) NOT NULL,
+    STATUS VARCHAR(20) DEFAULT 'Pending',
+    created_at TIMESTAMP DEFAULT CURRENT TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT TIMESTAMP,
+    PRIMARY KEY (PURCHASE_ORDER_ID),
+    FOREIGN KEY (REQUESTOR_ID) REFERENCES user(user_id) ON DELETE RESTRICT,
+    FOREIGN KEY (location_id) REFERENCES location(location_id) ON DELETE RESTRICT,
+    CONSTRAINT CHK_PO_TYPE CHECK (ORDER_TYPE IN ('Material', 'Service')),
+    CONSTRAINT CHK_PO_STATUS CHECK (STATUS IN ('Pending', 'Approved', 'Fulfilled', 'Cancelled'))
+);
+
+CREATE INDEX IDX_PO_REQUESTOR ON purchaseorders(REQUESTOR_ID);
+CREATE INDEX IDX_PO_LOCATION ON purchaseorders(location_id);
+CREATE INDEX IDX_PO_STATUS ON purchaseorders(STATUS);
+CREATE INDEX IDX_PO_REQUEST_DATE ON purchaseorders(REQUEST_DATE);
+CREATE INDEX IDX_PO_TYPE ON purchaseorders(ORDER_TYPE);
+
+-- PurchaseOrderMaterials Junction Table
+CREATE TABLE purchaseordermaterials (
+    PO_MATERIAL_ID INTEGER NOT NULL GENERATED ALWAYS AS IDENTITY (START WITH 1 INCREMENT BY 1),
+    PURCHASE_ORDER_ID INTEGER NOT NULL,
+    MATERIAL_ID INTEGER NOT NULL,
+    QUANTITY DECIMAL(10,2) NOT NULL,
+    UNIT_COST DECIMAL(10,2) NOT NULL,
+    PRIMARY KEY (PO_MATERIAL_ID),
+    FOREIGN KEY (PURCHASE_ORDER_ID) REFERENCES purchaseorders(PURCHASE_ORDER_ID) ON DELETE CASCADE,
+    FOREIGN KEY (MATERIAL_ID) REFERENCES materials(MATERIAL_ID) ON DELETE RESTRICT
+);
+
+-- PurchaseOrderServices Junction Table
+CREATE TABLE purchaseorderservices (
+    PO_SERVICE_ID INTEGER NOT NULL GENERATED ALWAYS AS IDENTITY (START WITH 1 INCREMENT BY 1),
+    PURCHASE_ORDER_ID INTEGER NOT NULL,
+    SERVICE_ID INTEGER NOT NULL,
+    COST DECIMAL(10,2) NOT NULL,
+    PRIMARY KEY (PO_SERVICE_ID),
+    FOREIGN KEY (PURCHASE_ORDER_ID) REFERENCES purchaseorders(PURCHASE_ORDER_ID) ON DELETE CASCADE,
+    FOREIGN KEY (SERVICE_ID) REFERENCES services(SERVICE_ID) ON DELETE RESTRICT
+);
+
+-- PurchaseRequests Table (New in v1.1.0)
+CREATE TABLE purchaserequests (
+    PURCHASE_REQUEST_ID INTEGER NOT NULL GENERATED ALWAYS AS IDENTITY (START WITH 1 INCREMENT BY 1),
+    REQUESTOR_ID INTEGER NOT NULL,
+    location_id INTEGER NOT NULL,
+    REQUEST_TYPE VARCHAR(20) NOT NULL,
+    REQUEST_DATE DATE NOT NULL,
+    REQUIRED_BY_DATE DATE,
+    JUSTIFICATION CLOB,
+    STATUS VARCHAR(20) DEFAULT 'Draft',
+    APPROVED_BY_ID INTEGER,
+    APPROVAL_DATE DATE,
+    CONVERTED_TO_PO_ID INTEGER,
+    TOTAL_ESTIMATED_COST DECIMAL(12,2) DEFAULT 0.00,
+    created_at TIMESTAMP DEFAULT CURRENT TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT TIMESTAMP,
+    PRIMARY KEY (PURCHASE_REQUEST_ID),
+    FOREIGN KEY (REQUESTOR_ID) REFERENCES user(user_id) ON DELETE RESTRICT,
+    FOREIGN KEY (location_id) REFERENCES location(location_id) ON DELETE RESTRICT,
+    FOREIGN KEY (APPROVED_BY_ID) REFERENCES user(user_id) ON DELETE SET NULL,
+    FOREIGN KEY (CONVERTED_TO_PO_ID) REFERENCES purchaseorders(PURCHASE_ORDER_ID) ON DELETE SET NULL,
+    CONSTRAINT CHK_PR_TYPE CHECK (REQUEST_TYPE IN ('Material', 'Service')),
+    CONSTRAINT CHK_PR_STATUS CHECK (STATUS IN ('Draft', 'Pending Quotes', 'Quotes Received', 'Approved', 'Rejected', 'Converted'))
+);
+
+CREATE INDEX IDX_PR_REQUESTOR ON purchaserequests(REQUESTOR_ID);
+CREATE INDEX IDX_PR_LOCATION ON purchaserequests(location_id);
+CREATE INDEX IDX_PR_STATUS ON purchaserequests(STATUS);
+CREATE INDEX IDX_PR_REQUEST_DATE ON purchaserequests(REQUEST_DATE);
+
+-- PurchaseRequestVendors Junction Table (Multi-Vendor Support)
+CREATE TABLE purchaserequestvendors (
+    PR_vendor_id INTEGER NOT NULL GENERATED ALWAYS AS IDENTITY (START WITH 1 INCREMENT BY 1),
+    PURCHASE_REQUEST_ID INTEGER NOT NULL,
+    vendor_id INTEGER NOT NULL,
+    QUOTE_STATUS VARCHAR(20) DEFAULT 'Pending',
+    QUOTED_AMOUNT DECIMAL(12,2),
+    QUOTE_DATE DATE,
+    QUOTE_NOTES CLOB,
+    created_at TIMESTAMP DEFAULT CURRENT TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT TIMESTAMP,
+    PRIMARY KEY (PR_vendor_id),
+    FOREIGN KEY (PURCHASE_REQUEST_ID) REFERENCES purchaserequests(PURCHASE_REQUEST_ID) ON DELETE CASCADE,
+    FOREIGN KEY (vendor_id) REFERENCES vendor(vendor_id) ON DELETE RESTRICT,
+    UNIQUE (PURCHASE_REQUEST_ID, vendor_id),
+    CONSTRAINT CHK_PRV_STATUS CHECK (QUOTE_STATUS IN ('Pending', 'Received', 'Declined', 'Selected'))
+);
+
+CREATE INDEX IDX_PRV_STATUS ON purchaserequestvendors(QUOTE_STATUS);
+
+-- PurchaseRequestMaterials Junction Table
+CREATE TABLE purchaserequestmaterials (
+    PR_MATERIAL_ID INTEGER NOT NULL GENERATED ALWAYS AS IDENTITY (START WITH 1 INCREMENT BY 1),
+    PURCHASE_REQUEST_ID INTEGER NOT NULL,
+    MATERIAL_ID INTEGER NOT NULL,
+    QUANTITY DECIMAL(10,2) NOT NULL,
+    ESTIMATED_UNIT_COST DECIMAL(10,2),
+    PRIMARY KEY (PR_MATERIAL_ID),
+    FOREIGN KEY (PURCHASE_REQUEST_ID) REFERENCES purchaserequests(PURCHASE_REQUEST_ID) ON DELETE CASCADE,
+    FOREIGN KEY (MATERIAL_ID) REFERENCES materials(MATERIAL_ID) ON DELETE RESTRICT
+);
+
+CREATE INDEX IDX_PRM_REQUEST ON purchaserequestmaterials(PURCHASE_REQUEST_ID);
+CREATE INDEX IDX_PRM_MATERIAL ON purchaserequestmaterials(MATERIAL_ID);
+
+-- PurchaseRequestServices Junction Table
+CREATE TABLE purchaserequestservices (
+    PR_SERVICE_ID INTEGER NOT NULL GENERATED ALWAYS AS IDENTITY (START WITH 1 INCREMENT BY 1),
+    PURCHASE_REQUEST_ID INTEGER NOT NULL,
+    SERVICE_ID INTEGER NOT NULL,
+    ESTIMATED_COST DECIMAL(10,2),
+    PRIMARY KEY (PR_SERVICE_ID),
+    FOREIGN KEY (PURCHASE_REQUEST_ID) REFERENCES purchaserequests(PURCHASE_REQUEST_ID) ON DELETE CASCADE,
+    FOREIGN KEY (SERVICE_ID) REFERENCES services(SERVICE_ID) ON DELETE RESTRICT
+);
+
+CREATE INDEX IDX_PRS_REQUEST ON purchaserequestservices(PURCHASE_REQUEST_ID);
+CREATE INDEX IDX_PRS_SERVICE ON purchaserequestservices(SERVICE_ID);
+
+-- Vouchers Table
+CREATE TABLE vouchers (
+    VOUCHER_ID INTEGER NOT NULL GENERATED ALWAYS AS IDENTITY (START WITH 1 INCREMENT BY 1),
+    inventory_ID INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    QR_CODE VARCHAR(255) NOT NULL UNIQUE,
+    ISSUE_DATE DATE NOT NULL,
+    EXPIRY_DATE DATE NOT NULL,
+    STATUS VARCHAR(20) DEFAULT 'Active',
+    created_at TIMESTAMP DEFAULT CURRENT TIMESTAMP,
+    PRIMARY KEY (VOUCHER_ID),
+    FOREIGN KEY (inventory_ID) REFERENCES inventory(inventory_ID) ON DELETE RESTRICT,
+    FOREIGN KEY (user_id) REFERENCES user(user_id) ON DELETE RESTRICT,
+    CONSTRAINT CHK_VOUCHER_STATUS CHECK (STATUS IN ('Active', 'Used', 'Expired', 'Cancelled'))
+);
+
+CREATE INDEX IDX_VOUCHER_USER ON vouchers(user_id);
+CREATE INDEX IDX_VOUCHER_inventory ON vouchers(inventory_ID);
+CREATE INDEX IDX_VOUCHER_STATUS ON vouchers(STATUS);
+CREATE INDEX IDX_VOUCHER_QR ON vouchers(QR_CODE);
+
+-- Agreements Table
+CREATE TABLE agreements (
+    AGREEMENT_ID INTEGER NOT NULL GENERATED ALWAYS AS IDENTITY (START WITH 1 INCREMENT BY 1),
+    location_id INTEGER NOT NULL,
+    AGREEMENT_name VARCHAR(100) NOT NULL,
+    START_DATE DATE NOT NULL,
+    END_DATE DATE,
+    STATUS VARCHAR(20) DEFAULT 'Active',
+    created_at TIMESTAMP DEFAULT CURRENT TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT TIMESTAMP,
+    PRIMARY KEY (AGREEMENT_ID),
+    FOREIGN KEY (location_id) REFERENCES location(location_id) ON DELETE RESTRICT,
+    CONSTRAINT CHK_AGREEMENT_STATUS CHECK (STATUS IN ('Active', 'Expired', 'Cancelled'))
+);
+
+CREATE INDEX IDX_AGREEMENT_LOCATION ON agreements(location_id);
+CREATE INDEX IDX_AGREEMENT_STATUS ON agreements(STATUS);
+
+-- AgreementMaterials Junction Table
+CREATE TABLE agreementmaterials (
+    AGREEMENT_MATERIAL_ID INTEGER NOT NULL GENERATED ALWAYS AS IDENTITY (START WITH 1 INCREMENT BY 1),
+    AGREEMENT_ID INTEGER NOT NULL,
+    MATERIAL_ID INTEGER NOT NULL,
+    PRIMARY KEY (AGREEMENT_MATERIAL_ID),
+    FOREIGN KEY (AGREEMENT_ID) REFERENCES agreements(AGREEMENT_ID) ON DELETE CASCADE,
+    FOREIGN KEY (MATERIAL_ID) REFERENCES materials(MATERIAL_ID) ON DELETE CASCADE
+);
+
+-- AgreementServices Junction Table
+CREATE TABLE agreementservices (
+    AGREEMENT_SERVICE_ID INTEGER NOT NULL GENERATED ALWAYS AS IDENTITY (START WITH 1 INCREMENT BY 1),
+    AGREEMENT_ID INTEGER NOT NULL,
+    SERVICE_ID INTEGER NOT NULL,
+    PRIMARY KEY (AGREEMENT_SERVICE_ID),
+    FOREIGN KEY (AGREEMENT_ID) REFERENCES agreements(AGREEMENT_ID) ON DELETE CASCADE,
+    FOREIGN KEY (SERVICE_ID) REFERENCES services(SERVICE_ID) ON DELETE CASCADE
+);
+
+-- ============================================================================
+-- SCHEMA COMPLETE
+-- ============================================================================
+-- Total Tables: 21 (11 main entities + 10 junction tables)
+-- - LOCATION, USER, VENDOR, materials, services, inventory
+-- - maintenanceorders, purchaseorders, purchaserequests, vouchers, agreements
+-- - vendorlocation, servicevendor, maintenanceordermaterials
+-- - purchaseordermaterials, purchaseorderservices
+-- - purchaserequestvendors, purchaserequestmaterials, purchaserequestservices
+-- - agreementmaterials, agreementservices
+--
+-- Key DB2 Conversions Applied:
+-- 1. All table names in UPPERCASE
+-- 2. INT AUTO_INCREMENT → INTEGER GENERATED ALWAYS AS IDENTITY
+-- 3. ENUM('a','b') → VARCHAR(n) with CHECK constraint
+-- 4. TIMESTAMP DEFAULT CURRENT_TIMESTAMP → TIMESTAMP DEFAULT CURRENT TIMESTAMP
+-- 5. TEXT → CLOB for large text fields
+-- 6. ENGINE=InnoDB → (removed, not needed in DB2)
+-- 7. ON UPDATE CURRENT_TIMESTAMP → (handled by application layer)
+--
+-- Made with Bob - DB2 Version

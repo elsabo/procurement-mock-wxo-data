@@ -20,7 +20,7 @@ class Voucher(db.Model):
     )
     user_id: Mapped[int] = mapped_column(
         Integer,
-        ForeignKey('user.user_id', ondelete='RESTRICT'),
+        ForeignKey('users.user_id', ondelete='RESTRICT'),
         nullable=False
     )
     qr_code: Mapped[str] = mapped_column(
