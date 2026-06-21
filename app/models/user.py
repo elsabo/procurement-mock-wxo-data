@@ -84,6 +84,7 @@ class User(db.Model):
             'user_id': self.user_id,
             'name': self.name,
             'role': self.role,
+            'email': self.email,
             'manager_id': self.manager_id,
             'location_id': self.location_id,
             'created_at': self.created_at.isoformat() if self.created_at else None,

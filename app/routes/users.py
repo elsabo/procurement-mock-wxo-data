@@ -19,6 +19,7 @@ def get_users():
         location_id = request.args.get('location_id', type=int)
         manager_id = request.args.get('manager_id', type=int)
         search = request.args.get('search')
+        email = request.args.get('email')
         
         # Build query
         query = User.query
@@ -32,6 +33,9 @@ def get_users():
         
         if manager_id:
             query = query.filter(User.manager_id == manager_id)
+        
+        if email:
+            query = query.filter(User.email == email)
         
         if search:
             search_pattern = f'%{search}%'

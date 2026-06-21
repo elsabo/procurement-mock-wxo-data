@@ -211,6 +211,8 @@ GET /api/users
 - `role` (string) - Filter by role
 - `location_id` (int) - Filter by location
 - `manager_id` (int) - Filter by manager
+- `email` (string) - Filter by email
+
 
 **Response**:
 ```json
@@ -221,6 +223,7 @@ GET /api/users
       "user_id": 1,
       "name": "Juan Pérez",
       "role": "Procurement Manager",
+      "email": "user.lastname@cemex.com",
       "manager_id": null,
       "manager_name": null,
       "location_id": 1,
