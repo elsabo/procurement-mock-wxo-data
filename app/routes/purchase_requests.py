@@ -255,6 +255,50 @@ def delete_purchase_request(pr_id):
         }), 500
 
 
+@purchase_requests_bp.route('/<int:pr_id>/vendors', methods=['GET'])
+def get_request_vendors(pr_id):
+    """Get all vendors for a purchase request"""
+    try:
+        purchase_request = PurchaseRequest.query.get(pr_id)
+        
+        if not purchase_request:
+            return jsonify({
+                'success': False,
+                'error': 'Purchase request not found'
+            }), 404
+        
+        vendors = PurchaseRequestVendor.query.filter_by(
+            purchase_request_id=pr_id
+        ).all()
+        
+        vendor_data = []
+        for prv in vendors:
+            vendor_info = {
+                'pr_vendor_id': prv.pr_vendor_id,
+                'vendor_id': prv.vendor_id,
+                'quote_status': prv.quote_status,
+                'quoted_amount': float(prv.quoted_amount) if prv.quoted_amount else None,
+                'quote_date': prv.quote_date.isoformat() if prv.quote_date else None,
+                'quote_notes': prv.quote_notes
+            }
+            if prv.vendor:
+                vendor_info['vendor_name'] = prv.vendor.vendor_name
+                vendor_info['vendor_contact'] = prv.vendor.contact_name
+            vendor_data.append(vendor_info)
+        
+        return jsonify({
+            'success': True,
+            'data': vendor_data,
+            'count': len(vendor_data)
+        }), 200
+        
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+
 @purchase_requests_bp.route('/<int:pr_id>/vendors', methods=['POST'])
 def add_vendor_to_request(pr_id):
     """Add a vendor to a purchase request"""
@@ -513,3 +557,207 @@ def get_purchase_requests_by_location(location_id):
 
 
 # Made with Bob
+# Materials endpoints for purchase requests
+@purchase_requests_bp.route('/<int:pr_id>/materials', methods=['GET'])
+def get_purchase_request_materials(pr_id):
+    """Get all materials for a purchase request"""
+    try:
+        purchase_request = PurchaseRequest.query.get(pr_id)
+        if not purchase_request:
+            return jsonify({
+                'success': False,
+                'error': 'Purchase request not found'
+            }), 404
+        
+        # Get materials through the junction table
+        materials = []
+        for pr_material in purchase_request.materials:
+            material_data = pr_material.material.to_dict()
+            material_data['quantity'] = float(pr_material.quantity)
+            material_data['estimated_unit_cost'] = float(pr_material.estimated_unit_cost) if pr_material.estimated_unit_cost else None
+            materials.append(material_data)
+        
+        return jsonify({
+            'success': True,
+            'data': materials,
+            'count': len(materials)
+        }), 200
+        
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+
+@purchase_requests_bp.route('/<int:pr_id>/materials', methods=['POST'])
+def add_purchase_request_material(pr_id):
+    """Add a material to a purchase request"""
+    try:
+        purchase_request = PurchaseRequest.query.get(pr_id)
+        if not purchase_request:
+            return jsonify({
+                'success': False,
+                'error': 'Purchase request not found'
+            }), 404
+        
+        data = request.get_json()
+        
+        # Validate required fields
+        if not data.get('material_id'):
+            return jsonify({
+                'success': False,
+                'error': 'material_id is required'
+            }), 400
+        
+        if not data.get('quantity'):
+            return jsonify({
+                'success': False,
+                'error': 'quantity is required'
+            }), 400
+        
+        # Check if material exists
+        material = Material.query.get(data['material_id'])
+        if not material:
+            return jsonify({
+                'success': False,
+                'error': 'Material not found'
+            }), 404
+        
+        # Check if material is already in the purchase request
+        existing = PurchaseRequestMaterial.query.filter_by(
+            purchase_request_id=pr_id,
+            material_id=data['material_id']
+        ).first()
+        
+        if existing:
+            return jsonify({
+                'success': False,
+                'error': 'Material already added to this purchase request'
+            }), 400
+        
+        # Add material to purchase request
+        pr_material = PurchaseRequestMaterial(  # type: ignore
+            purchase_request_id=pr_id,
+            material_id=data['material_id'],
+            quantity=data['quantity'],
+            estimated_unit_cost=data.get('estimated_unit_cost')
+        )
+        db.session.add(pr_material)
+        db.session.commit()
+        
+        return jsonify({
+            'success': True,
+            'message': 'Material added to purchase request successfully',
+            'data': {
+                'pr_material_id': pr_material.pr_material_id,
+                'material_id': pr_material.material_id,
+                'quantity': float(pr_material.quantity)
+            }
+        }), 201
+        
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+
+# Services endpoints for purchase requests
+@purchase_requests_bp.route('/<int:pr_id>/services', methods=['GET'])
+def get_purchase_request_services(pr_id):
+    """Get all services for a purchase request"""
+    try:
+        purchase_request = PurchaseRequest.query.get(pr_id)
+        if not purchase_request:
+            return jsonify({
+                'success': False,
+                'error': 'Purchase request not found'
+            }), 404
+        
+        # Get services through the junction table
+        services = []
+        for pr_service in purchase_request.services:
+            service_data = pr_service.service.to_dict()
+            service_data['estimated_cost'] = float(pr_service.estimated_cost) if pr_service.estimated_cost else None
+            services.append(service_data)
+        
+        return jsonify({
+            'success': True,
+            'data': services,
+            'count': len(services)
+        }), 200
+        
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+
+@purchase_requests_bp.route('/<int:pr_id>/services', methods=['POST'])
+def add_purchase_request_service(pr_id):
+    """Add a service to a purchase request"""
+    try:
+        purchase_request = PurchaseRequest.query.get(pr_id)
+        if not purchase_request:
+            return jsonify({
+                'success': False,
+                'error': 'Purchase request not found'
+            }), 404
+        
+        data = request.get_json()
+        
+        # Validate required fields
+        if not data.get('service_id'):
+            return jsonify({
+                'success': False,
+                'error': 'service_id is required'
+            }), 400
+        
+        # Check if service exists
+        service = Service.query.get(data['service_id'])
+        if not service:
+            return jsonify({
+                'success': False,
+                'error': 'Service not found'
+            }), 404
+        
+        # Check if service is already in the purchase request
+        existing = PurchaseRequestService.query.filter_by(
+            purchase_request_id=pr_id,
+            service_id=data['service_id']
+        ).first()
+        
+        if existing:
+            return jsonify({
+                'success': False,
+                'error': 'Service already added to this purchase request'
+            }), 400
+        
+        # Add service to purchase request
+        pr_service = PurchaseRequestService(  # type: ignore
+            purchase_request_id=pr_id,
+            service_id=data['service_id'],
+            estimated_cost=data.get('estimated_cost')
+        )
+        db.session.add(pr_service)
+        db.session.commit()
+        
+        return jsonify({
+            'success': True,
+            'message': 'Service added to purchase request successfully',
+            'data': {
+                'pr_service_id': pr_service.pr_service_id,
+                'service_id': pr_service.service_id,
+                'estimated_cost': float(pr_service.estimated_cost) if pr_service.estimated_cost else None
+            }
+        }), 201
+        
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500

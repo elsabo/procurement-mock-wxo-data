@@ -272,6 +272,60 @@ def get_user_subordinates(user_id):
 # ============================================================================
 # USER-SPECIFIC ENDPOINTS - Get related entities for a specific user
 # ============================================================================
+@users_bp.route('/<int:user_id>/maintenance-orders', methods=['GET'])
+def get_user_maintenance_orders(user_id):
+    """Get all maintenance orders for a specific user (both requested and assigned)"""
+    try:
+        from app.models.maintenance_order import MaintenanceOrder
+        
+        user = User.query.get(user_id)
+        if not user:
+            return jsonify({
+                'success': False,
+                'error': 'User not found'
+            }), 404
+        
+        # Get query parameters
+        status = request.args.get('status')
+        role = request.args.get('role')  # 'requestor' or 'assigned'
+        limit = request.args.get('limit', type=int, default=100)
+        offset = request.args.get('offset', type=int, default=0)
+        
+        # Build query based on role
+        if role == 'requestor':
+            query = MaintenanceOrder.query.filter_by(requestor_id=user_id)
+        elif role == 'assigned':
+            query = MaintenanceOrder.query.filter_by(assigned_to_id=user_id)
+        else:
+            # Get both requested and assigned
+            query = MaintenanceOrder.query.filter(
+                or_(
+                    MaintenanceOrder.requestor_id == user_id,
+                    MaintenanceOrder.assigned_to_id == user_id
+                )
+            )
+        
+        if status:
+            query = query.filter_by(status=status)
+        
+        # Apply pagination
+        query = query.limit(limit).offset(offset)
+        
+        maintenance_orders = query.all()
+        
+        return jsonify({
+            'success': True,
+            'data': [mo.to_dict() for mo in maintenance_orders],
+            'count': len(maintenance_orders)
+        }), 200
+        
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+
 
 @users_bp.route('/<int:user_id>/maintenance-orders/requested', methods=['GET'])
 def get_user_requested_maintenance_orders(user_id):
@@ -526,6 +580,73 @@ def get_user_purchase_requests(user_id):
             'success': True,
             'data': [pr.to_dict() for pr in purchase_requests],
             'count': len(purchase_requests)
+        }), 200
+        
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+
+@users_bp.route('/<int:user_id>/activity', methods=['GET'])
+def get_user_activity(user_id):
+    """Get aggregated activity summary for a specific user"""
+    try:
+        from app.models.maintenance_order import MaintenanceOrder
+        from app.models.purchase_order import PurchaseOrder
+        from app.models.purchase_request import PurchaseRequest
+        from app.models.voucher import Voucher
+        
+        user = User.query.get(user_id)
+        if not user:
+            return jsonify({
+                'success': False,
+                'error': 'User not found'
+            }), 404
+        
+        # Get counts for different activities
+        maintenance_orders_requested = MaintenanceOrder.query.filter_by(requestor_id=user_id).count()
+        maintenance_orders_assigned = MaintenanceOrder.query.filter_by(assigned_to_id=user_id).count()
+        purchase_orders = PurchaseOrder.query.filter_by(requestor_id=user_id).count()
+        purchase_requests = PurchaseRequest.query.filter_by(requestor_id=user_id).count()
+        vouchers = Voucher.query.filter_by(user_id=user_id).count()
+        
+        # Get recent activity (last 10 items)
+        recent_maintenance_orders = MaintenanceOrder.query.filter(
+            or_(
+                MaintenanceOrder.requestor_id == user_id,
+                MaintenanceOrder.assigned_to_id == user_id
+            )
+        ).order_by(MaintenanceOrder.created_at.desc()).limit(5).all()
+        
+        recent_purchase_orders = PurchaseOrder.query.filter_by(
+            requestor_id=user_id
+        ).order_by(PurchaseOrder.created_at.desc()).limit(5).all()
+        
+        return jsonify({
+            'success': True,
+            'data': {
+                'user': user.to_dict(),
+                'summary': {
+                    'maintenance_orders_requested': maintenance_orders_requested,
+                    'maintenance_orders_assigned': maintenance_orders_assigned,
+                    'purchase_orders': purchase_orders,
+                    'purchase_requests': purchase_requests,
+                    'vouchers': vouchers,
+                    'total_activities': (
+                        maintenance_orders_requested + 
+                        maintenance_orders_assigned + 
+                        purchase_orders + 
+                        purchase_requests + 
+                        vouchers
+                    )
+                },
+                'recent_activity': {
+                    'maintenance_orders': [mo.to_dict() for mo in recent_maintenance_orders],
+                    'purchase_orders': [po.to_dict() for po in recent_purchase_orders]
+                }
+            }
         }), 200
         
     except Exception as e:

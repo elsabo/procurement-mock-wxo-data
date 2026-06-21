@@ -223,8 +223,8 @@ def main():
     test_endpoint("GET", "/api/inventory/1", description="Get inventory by ID")
     
     new_inventory = {
-        "material_id": 1,
-        "location_id": 1,
+        "material_id": 6,
+        "location_id": 2,
         "quantity_on_hand": 100.0,
         "reorder_level": 20.0
     }
@@ -245,12 +245,13 @@ def main():
     test_endpoint("GET", "/api/maintenance-orders/1", description="Get maintenance order by ID")
     
     new_mo = {
+        "order_name": "Test MO",
+        "short_description": "Test maintenance order",
+        "equipment_name": "Test Equipment",
         "requestor_id": 1,
         "location_id": 1,
-        "priority": "High",
-        "status": "Open",
         "request_date": date.today().isoformat(),
-        "description": "Test maintenance order"
+        "status": "Pending"
     }
     success, response = test_endpoint("POST", "/api/maintenance-orders", data=new_mo, expected_status=201, description="Create new maintenance order")
     mo_id = response.get("data", {}).get("maintenance_order_id") if success and response else None
@@ -271,8 +272,9 @@ def main():
     new_po = {
         "requestor_id": 1,
         "location_id": 1,
-        "order_date": date.today().isoformat(),
-        "status": "Draft",
+        "order_type": "Material",
+        "request_date": date.today().isoformat(),
+        "status": "Pending",
         "total_cost": 1000.00
     }
     success, response = test_endpoint("POST", "/api/purchase-orders", data=new_po, expected_status=201, description="Create new purchase order")

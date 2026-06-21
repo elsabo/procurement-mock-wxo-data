@@ -79,14 +79,36 @@ def create_inventory_item():
     try:
         data = request.get_json()
         
-        # Validate required fields
-        required_fields = ['material_id', 'location_id', 'quantity', 'reorder_point']
-        for field in required_fields:
-            if field not in data:
-                return jsonify({
-                    'success': False,
-                    'error': f'Missing required field: {field}'
-                }), 400
+        # Validate required fields - accept both naming conventions
+        if 'material_id' not in data:
+            return jsonify({
+                'success': False,
+                'error': 'Missing required field: material_id'
+            }), 400
+        
+        if 'location_id' not in data:
+            return jsonify({
+                'success': False,
+                'error': 'Missing required field: location_id'
+            }), 400
+        
+        # Accept both 'quantity' and 'quantity_on_hand'
+        if 'quantity' not in data and 'quantity_on_hand' not in data:
+            return jsonify({
+                'success': False,
+                'error': 'Missing required field: quantity or quantity_on_hand'
+            }), 400
+        
+        # Accept both 'reorder_point' and 'reorder_level'
+        if 'reorder_point' not in data and 'reorder_level' not in data:
+            return jsonify({
+                'success': False,
+                'error': 'Missing required field: reorder_point or reorder_level'
+            }), 400
+        
+        # Normalize field names
+        quantity = data.get('quantity') or data.get('quantity_on_hand')
+        reorder_point = data.get('reorder_point') or data.get('reorder_level')
         
         # Check if inventory item already exists for this material-location combination
         existing = Inventory.query.filter_by(
@@ -117,11 +139,11 @@ def create_inventory_item():
             }), 404
         
         # Create new inventory item
-        item = Inventory(
+        item = Inventory(  # type: ignore
             material_id=data['material_id'],
             location_id=data['location_id'],
-            quantity=data['quantity'],
-            reorder_point=data['reorder_point']
+            quantity=quantity,
+            reorder_point=reorder_point
         )
         
         db.session.add(item)
