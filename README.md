@@ -133,20 +133,13 @@ cemex-procurement/
 │       ├── qr_generator.py
 │       └── validators.py
 ├── database/
-│   └── init_mysql_lowercase.sql # MySQL database initialization
+│   └── ...
 ├── docs/
-│   └── CEMEX_Procurement_System_Plan.md
+│   └── ...
 ├── .dockerignore
-├── .env.example
+├── .env.
 ├── .gitignore
-├── API_IMPLEMENTATION_STATUS.md
-├── DEPLOYMENT.md               # Deployment guide
 ├── Dockerfile
-├── LOCAL_SETUP.md             # Local development guide
-├── PODMAN_SETUP.md            # Container testing guide
-├── PROGRESS.md                # Development progress
-├── QUICK_START.md             # Quick reference
-├── README.md                  # This file
 ├── requirements.txt           # Python dependencies
 └── run.py                     # Application entry point
 ```
@@ -188,7 +181,55 @@ cemex-procurement/
    
 
 5. **Initialize database**
-   # Connect to MySQL and run:
+   # Deploy local DB2 podman container
+   Make sure you have --rootful flag on podman
+```bash
+ podman machine set --rootful
+```
+   # Prepare env file
+LICENSE=accept
+DB2INSTANCE=db2inst1
+DB2INST1_PASSWORD=Iv3S1WillB3OfS!
+DBNAME=testdb
+BLU=false
+ENABLE_ORACLE_COMPATIBILITY=false
+UPDATEAVAIL=NO
+TO_CREATE_SAMPLEDB=false
+REPODB=false
+IS_OSXFS=true
+PERSISTENT_HOME=false
+HADR_ENABLED=false
+ETCD_ENDPOINT=
+ETCD_USERNAME=
+ETCD_PASSWORD=
+
+
+   # Deploy container
+```bash
+podman run -h db2server \
+--name db2server \
+--platform linux/amd64 \
+--privileged=true \
+-p 50000:50000 \
+--env-file .env_list \
+-v db2_data:/database \
+-d icr.io/db2_community/db2
+```
+
+
+   # Connect to container and create DB2 database:
+```bash
+podman exec -it db2server bash -c "su - db2inst1"
+```
+   # Once in the command line of the container manually create the database
+```bash
+db2 "CREATE DATABASE cx_proc_db USING CODESET UTF-8 TERRITORY US COLLATE USING SYSTEM"
+```
+
+   # Connect an external database IDE nd connect to the local server
+
+   Use localhost server listeining on port 50000 use user and password on env_lis
+   
    The /database folder contains the scripts for DB creation and sample data 
 
 6. **Run the application**
