@@ -17,7 +17,7 @@ This demo application simulates a complete procurement workflow with:
 - **HTMX Dashboard**: Modern, responsive web UI with CEMEX branding
 - **Transaction Endpoints**: Specialized endpoints for complex business operations
 - **QR Code Generation**: Automatic QR code generation for vouchers
-- **MySQL Database**: Reliable and scalable MySQL database backend
+- **DB2 Database**: Reliable and scalable DB2 database backend
 - **REST API**: Complete RESTful API with JSON responses
 - **IBM Code Engine Ready**: Containerized and ready for cloud deployment
 
@@ -156,9 +156,9 @@ cemex-procurement/
 ### Prerequisites
 
 - Python 3.12+
-- MySQL database instance
+- DB2 database instance
 - pip (Python package manager)
-- Podman or Docker (for containerization)
+- Podman (for containerization)
 
 ### Installation
 
@@ -180,16 +180,16 @@ cemex-procurement/
    ```
 
 4. **Configure environment**
-   ```bash
-   cp .env.example .env
-   # Edit .env with your MySQL credentials
-   ```
+      3 env files
+      .env for Development
+      .env.container for local podman deployment
+      .env.production for Code Engine
+   # Edit .env with your DB credentials
+   
 
 5. **Initialize database**
-   ```bash
    # Connect to MySQL and run:
-   mysql -h <host> -P <port> -u <user> -p <database> < database/init_mysql_lowercase.sql
-   ```
+   The /database folder contains the scripts for DB creation and sample data 
 
 6. **Run the application**
    ```bash
@@ -373,33 +373,20 @@ The system uses 17 tables with the following relationships:
 - `agreementmaterials` - Agreement-Material relationships
 - `agreementservices` - Agreement-Service relationships
 
-See [`database/init_mysql_lowercase.sql`](database/init_mysql_lowercase.sql) for complete schema.
+See [`database/init_db2.sql`](database/init_db2.sql) for complete schema.
 
 ## 🚢 Deployment
 
-### Podman/Docker
+### Local Podman
 
 ```bash
-# Build image
-podman build -t cemex-procurement .
-
-# Run container
-podman run -p 8080:8080 \
-  -e DB_HOST=your-hostname \
-  -e DB_PORT=3306 \
-  -e DB_NAME=cx_procurement \
-  -e DB_USER=your-username \
-  -e DB_PASSWORD=your-password \
-  cemex-procurement
-
-# Test dashboard
-./test-dashboard-container.sh
+# Run image
+./test-container.sh
 ```
 
 ### IBM Code Engine
 
 See [`bob/CODE_ENGINE_DEPLOYMENT.md`](bob/CODE_ENGINE_DEPLOYMENT.md) for complete deployment instructions.
-
 Quick deployment:
 ```bash
 ./deploy-code-engine.sh
@@ -408,7 +395,10 @@ Quick deployment:
 
 ### ⚠️ Apple Silicon (M1/M2/M3) Users
 
+⚠️ Apple Silicon (M1/M2/M3) Users
+
 **CRITICAL**: The deployment script automatically handles architecture compatibility:
+- Make sure local podman leverages Rosetta 
 - Builds for **AMD64** (Code Engine) even on **ARM64** (Apple Silicon)
 - Uses `podman build --arch amd64` flag (lines 91 & 115 in [`deploy-code-engine.sh`](deploy-code-engine.sh:91))
 - No manual intervention needed
@@ -443,16 +433,9 @@ If you encounter "Revision failed" errors, see [`TROUBLESHOOTING.md`](TROUBLESHO
 ### Manual Testing
 
 ```bash
-# Health check
-curl http://localhost:8080/health
+# Health check for dev deployment
+test_all_api_endpoints.py 
 
-# List locations
-curl http://localhost:8080/api/locations
-
-# Create user
-curl -X POST http://localhost:8080/api/users \
-  -H "Content-Type: application/json" \
-  -d '{"name":"Test User","role":"Manager","location_id":1}'
 ```
 
 ### Using Postman
@@ -485,24 +468,18 @@ This is a demo project for CEMEX. For production use:
 This is a demonstration project created for CEMEX.
 
 ## 👥 Authors
-
-Built with Bob - AI Assistant
+Sabo - sabo@cemex.com assisted by IBM Bob 
 
 ## 🙏 Acknowledgments
 
 - CEMEX for the project requirements
 - IBM for Code Engine platform
-- MySQL community for excellent database
+- DB2 community for excellent database
 - Flask community for excellent documentation
 
 ---
 
-**For detailed setup instructions, see:**
-- [`bob/QUICK_START_CODE_ENGINE.md`](bob/QUICK_START_CODE_ENGINE.md) - Quick start with Podman
-- [`bob/CODE_ENGINE_DEPLOYMENT.md`](bob/CODE_ENGINE_DEPLOYMENT.md) - Cloud deployment
-- [`bob/API_ENDPOINTS.md`](bob/API_ENDPOINTS.md) - Complete API reference
-- [`bob/PODMAN_IBM_CR_FIX.md`](bob/PODMAN_IBM_CR_FIX.md) - Podman troubleshooting
-
 **For more information:**
 - System Plan: [`docs/CEMEX_Procurement_System_Plan.md`](docs/CEMEX_Procurement_System_Plan.md)
-- Database Schema: [`database/init_mysql_lowercase.sql`](database/init_mysql_lowercase.sql)
+- Database Schema: [`database/init_db2.sql`](database/init_db2.sql)
+- API Reference: [`docs\API_Complete_Reference.md`](docs/API_Complete_Reference.md)

@@ -21,8 +21,9 @@ NC='\033[0m' # No Color
 PROJECT_NAME="cx-procurement-demo"
 APP_NAME="cx-procurement-data"
 IMAGE_NAME="cx-procurement-data"
-# REGISTRY_NAMESPACE="wxo-cemex-procurement"
 REGISTRY_NAMESPACE="cr-itz-8cosfjbo"
+
+# REGISTRY_NAMESPACE="wxo-cemex-procurement"
 
 echo -e "${GREEN}========================================${NC}"
 echo -e "${GREEN}CEMEX Procurement - Code Engine Deploy${NC}"
