@@ -29,7 +29,23 @@ class Config:
     # SQLAlchemy settings
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SQLALCHEMY_ECHO = False
-    
+
+    # Connection pool tuning.
+    # Db2 Lite (free tier) caps total concurrent connections at 15, and EACH
+    # gunicorn worker process keeps its own pool. So the real budget is:
+    #     gunicorn workers * (pool_size + max_overflow)  <  15
+    # Defaults below (2+2 per worker) pair with 2 workers => max 8 connections,
+    # leaving headroom for dev/admin sessions. Override via env to tune.
+    #   pool_pre_ping: drop dead connections (the SaaS closes idle/SSL conns)
+    #   pool_recycle:  proactively recycle before the server times them out
+    SQLALCHEMY_ENGINE_OPTIONS = {
+        'pool_size': int(os.getenv('DB_POOL_SIZE', '2')),
+        'max_overflow': int(os.getenv('DB_MAX_OVERFLOW', '2')),
+        'pool_timeout': int(os.getenv('DB_POOL_TIMEOUT', '30')),
+        'pool_recycle': int(os.getenv('DB_POOL_RECYCLE', '300')),
+        'pool_pre_ping': True,
+    }
+
     # Build DB2 connection string
     def __init__(self):
         """Initialize config and build database URI"""

@@ -1,15 +1,16 @@
 # CEMEX Procurement Management System - Dockerfile
-FROM python:3.12-slim
+# Pin amd64: the IBM Db2 clidriver below is x86_64-only (no arm64 Linux build),
+# and Code Engine runs amd64. On Apple Silicon this builds under emulation.
+FROM --platform=linux/amd64 python:3.12-slim
 
 # Set working directory
 WORKDIR /app
 
-# Install system dependencies for MySQL
-RUN apt-get update && apt-get install -y \
-    gcc \
-    g++ \
-    default-libmysqlclient-dev \
-    pkg-config \
+# ibm_db ships its own version-matched DB2 clidriver inside the pip wheel
+# (site-packages/clidriver), so no separate ODBC CLI download is needed.
+# The bundled driver only needs libxml2 present at runtime on the slim base.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libxml2 \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy requirements first for better caching

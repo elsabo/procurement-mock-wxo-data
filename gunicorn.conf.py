@@ -11,7 +11,11 @@ bind = f"0.0.0.0:{os.getenv('PORT', '8080')}"
 backlog = 2048
 
 # Worker processes
-workers = int(os.getenv('GUNICORN_WORKERS', multiprocessing.cpu_count() * 2 + 1))
+# Keep this LOW: each worker holds its own SQLAlchemy pool, and Db2 Lite caps
+# total connections at 15. Budget = workers * (pool_size + max_overflow).
+# Default 2 workers * (2 + 2) = 8 connections. The cpu*2+1 rule does not apply
+# when the bottleneck is a connection-limited database. Override via env.
+workers = int(os.getenv('GUNICORN_WORKERS', '2'))
 worker_class = 'sync'
 worker_connections = 1000
 max_requests = 1000

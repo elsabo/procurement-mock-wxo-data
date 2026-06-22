@@ -5,8 +5,8 @@
 set -e
 
 # Load environment variables from .env file
-if [ -f .env ]; then
-    source .env
+if [ -f .env.container ]; then
+    source .env.container
 else
     echo "Error: .env file not found"
     exit 1
@@ -31,7 +31,7 @@ echo ""
 
 # Step 1: Build container image
 echo -e "${BLUE}Step 1: Building container image...${NC}"
-podman build -t $IMAGE_NAME .
+podman build --arch amd64 -t $IMAGE_NAME .
 echo -e "${GREEN}✓ Container image built${NC}"
 echo ""
 
@@ -45,16 +45,19 @@ fi
 echo -e "${GREEN}✓ Cleanup complete${NC}"
 echo ""
 
+
 # Step 3: Start container with environment variables from .env
 echo -e "${BLUE}Step 3: Starting container...${NC}"
 podman run -d \
   --name $CONTAINER_NAME \
   -p $PORT:8080 \
-  -e DB_HOST=${MYSQL_HOSTNAME} \
-  -e DB_PORT=${MYSQL_PORT} \
-  -e DB_NAME=${MYSQL_DATABASE} \
-  -e DB_USER=${MYSQL_USERNAME} \
-  -e DB_PASSWORD=${MYSQL_PASSWORD} \
+  -e DB_HOST=${DB2_HOST} \
+  -e DB_PORT=${DB2_PORT} \
+  -e DB_NAME=${DB2_DATABASE} \
+  -e DB_USER=${DB2_USER} \
+  -e DB_PASSWORD=${DB2_PASSWORD} \
+  -e DB2_SECURITY=${DB2_SECURITY:-SSL} \
+  -e DB2_PROTOCOL=${DB2_PROTOCOL:-TCPIP} \
   -e FLASK_ENV=${FLASK_ENV:-production} \
   -e SECRET_KEY=${SECRET_KEY:-$(openssl rand -hex 32)} \
   $IMAGE_NAME

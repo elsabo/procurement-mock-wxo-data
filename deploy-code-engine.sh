@@ -160,10 +160,10 @@ fi
 # Get database configuration (use .env values as defaults)
 echo ""
 echo -e "${YELLOW}Database Configuration (from .env.production):${NC}"
-echo "  Host: ${MYSQL_HOSTNAME}"
-echo "  Port: ${MYSQL_PORT}"
-echo "  Database: ${MYSQL_DATABASE}"
-echo "  User: ${MYSQL_USERNAME}"
+echo "  Host: ${DB2_HOST}"
+echo "  Port: ${DB2_PORT}"
+echo "  Database: ${DB2_DATABASE}"
+echo "  User: ${DB2_USER}"
 echo ""
 read -p "Use these values? (Y/n): " USE_ENV_CONFIG
 USE_ENV_CONFIG=${USE_ENV_CONFIG:-Y}
@@ -213,6 +213,8 @@ if ibmcloud ce application get --name "$APP_NAME" &> /dev/null; then
             --env DB_USER="$DB_USER" \
             --env DB_PASSWORD="$DB_PASSWORD" \
             --env SECRET_KEY="$SECRET_KEY" \
+            --env DB2_SECURITY="${DB2_SECURITY:-SSL}" \
+            --env DB2_PROTOCOL="${DB2_PROTOCOL:-TCPIP}" \
             --env FLASK_ENV="production"
     else
         ibmcloud ce application update \
@@ -224,6 +226,8 @@ if ibmcloud ce application get --name "$APP_NAME" &> /dev/null; then
             --env DB_USER="$DB_USER" \
             --env DB_PASSWORD="$DB_PASSWORD" \
             --env SECRET_KEY="$SECRET_KEY" \
+            --env DB2_SECURITY="${DB2_SECURITY:-SSL}" \
+            --env DB2_PROTOCOL="${DB2_PROTOCOL:-TCPIP}" \
             --env FLASK_ENV="production"
     fi
 else
@@ -245,6 +249,8 @@ else
             --env DB_USER="$DB_USER" \
             --env DB_PASSWORD="$DB_PASSWORD" \
             --env SECRET_KEY="$SECRET_KEY" \
+            --env DB2_SECURITY="${DB2_SECURITY:-SSL}" \
+            --env DB2_PROTOCOL="${DB2_PROTOCOL:-TCPIP}" \
             --env FLASK_ENV="production"
     else
         ibmcloud ce application create \
@@ -261,6 +267,8 @@ else
             --env DB_USER="$DB_USER" \
             --env DB_PASSWORD="$DB_PASSWORD" \
             --env SECRET_KEY="$SECRET_KEY" \
+            --env DB2_SECURITY="${DB2_SECURITY:-SSL}" \
+            --env DB2_PROTOCOL="${DB2_PROTOCOL:-TCPIP}" \
             --env FLASK_ENV="production"
     fi
 fi
