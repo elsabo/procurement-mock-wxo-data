@@ -5,7 +5,7 @@ Flask-SQLAlchemy==3.1.1
 Werkzeug==3.0.1
 
 # Database - IBM DB2
-ibm_db==3.2.3
+ibm_db==3.2.5
 ibm_db_sa==0.4.0
 SQLAlchemy==2.0.23
 

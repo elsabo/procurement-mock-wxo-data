@@ -4,11 +4,11 @@
 set -e
 
 # Load environment variables from .env file
-if [ -f .env ]; then
-    source .env
+if [ -f .env.production ]; then
+    source .env.production
     echo "Loaded configuration from .env file"
 else
-    echo "Warning: .env file not found, using defaults"
+    echo "Warning: .env.production file not found, using defaults"
 fi
 
 # Colors for output
@@ -18,10 +18,11 @@ YELLOW='\033[1;33m'
 NC='\033[0m' # No Color
 
 # Configuration
-PROJECT_NAME="cx-procurement-project"
+PROJECT_NAME="cx-procurement-demo"
 APP_NAME="cx-procurement-data"
 IMAGE_NAME="cx-procurement-data"
-REGISTRY_NAMESPACE="wxo-cemex-procurement"
+# REGISTRY_NAMESPACE="wxo-cemex-procurement"
+REGISTRY_NAMESPACE="cr-itz-8cosfjbo"
 
 echo -e "${GREEN}========================================${NC}"
 echo -e "${GREEN}CEMEX Procurement - Code Engine Deploy${NC}"
@@ -106,13 +107,16 @@ if [ "$REGISTRY_CHOICE" = "1" ]; then
     
     # Login to ICR with Podman client
     echo -e "${YELLOW}Logging in to IBM Container Registry...${NC}"
+    echo $CR_API_KEY
     ibmcloud cr login --client podman
+    podman login us.icr.io -u iamapikey -p $CR_API_KEY
     
     # Check if namespace exists
-    if ! ibmcloud cr namespace-list | grep -q "$REGISTRY_NAMESPACE"; then
-        echo -e "${YELLOW}Creating namespace '$REGISTRY_NAMESPACE'...${NC}"
-        ibmcloud cr namespace-add "$REGISTRY_NAMESPACE"
-    fi
+
+    #if ! ibmcloud cr namespace-list | grep -q "$REGISTRY_NAMESPACE"; then
+    #    echo -e "${YELLOW}Creating namespace '$REGISTRY_NAMESPACE'...${NC}"
+    #    ibmcloud cr namespace-add "$REGISTRY_NAMESPACE"
+    #fi
     
     IMAGE_URL="us.icr.io/$REGISTRY_NAMESPACE/$IMAGE_NAME:latest"
     
@@ -155,7 +159,7 @@ fi
 
 # Get database configuration (use .env values as defaults)
 echo ""
-echo -e "${YELLOW}Database Configuration (from .env):${NC}"
+echo -e "${YELLOW}Database Configuration (from .env.production):${NC}"
 echo "  Host: ${MYSQL_HOSTNAME}"
 echo "  Port: ${MYSQL_PORT}"
 echo "  Database: ${MYSQL_DATABASE}"
@@ -165,12 +169,12 @@ read -p "Use these values? (Y/n): " USE_ENV_CONFIG
 USE_ENV_CONFIG=${USE_ENV_CONFIG:-Y}
 
 if [[ "$USE_ENV_CONFIG" =~ ^[Yy]$ ]]; then
-    DB_HOST=${MYSQL_HOSTNAME}
-    DB_PORT=${MYSQL_PORT}
-    DB_NAME=${MYSQL_DATABASE}
-    DB_USER=${MYSQL_USERNAME}
-    DB_PASSWORD=${MYSQL_PASSWORD}
-    echo -e "${GREEN}Using configuration from .env file${NC}"
+    DB_HOST=${DB2_HOST}
+    DB_PORT=${DB2_PORT}
+    DB_NAME=${DB2_DATABASE}
+    DB_USER=${DB2_USER}
+    DB_PASSWORD=${DB2_PASSWORD}
+    echo -e "${GREEN}Using configuration from .env.production file${NC}"
 else
     read -p "Database Host: " DB_HOST
     read -p "Database Port: " DB_PORT
@@ -233,8 +237,8 @@ else
             --port 8080 \
             --min-scale 1 \
             --max-scale 5 \
-            --cpu 0.5 \
-            --memory 1G \
+            --cpu 4 \
+            --memory 16G \
             --env DB_HOST="$DB_HOST" \
             --env DB_PORT="$DB_PORT" \
             --env DB_NAME="$DB_NAME" \
@@ -249,8 +253,8 @@ else
             --port 8080 \
             --min-scale 1 \
             --max-scale 5 \
-            --cpu 0.5 \
-            --memory 1G \
+            --cpu 4 \
+            --memory 16G \
             --env DB_HOST="$DB_HOST" \
             --env DB_PORT="$DB_PORT" \
             --env DB_NAME="$DB_NAME" \
