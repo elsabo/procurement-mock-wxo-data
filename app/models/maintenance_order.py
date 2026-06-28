@@ -106,6 +106,7 @@ class MaintenanceOrder(db.Model):
                     {
                         'material_id': m.material_id,
                         'material_code': m.material.internal_code if m.material else None,
+                        'short_description': m.material.short_description if m.material else None,
                         'quantity_used': float(m.quantity_used)
                     }
                     for m in self.materials
