@@ -226,7 +226,7 @@
   "request_date": "date (required)",
   "execution_date": "date",
   "status": "enum ['Pending', 'In Progress', 'Completed', 'Cancelled'] (required)",
-  "materials": "array[{material_id, material_code, material_name, quantity_used}]",
+  "materials": "array[{material_id, material_code, short_description, quantity_used}]",
   "created_at": "datetime",
   "updated_at": "datetime"
 }
@@ -362,10 +362,10 @@
 ```
 
 **Operations**:
-- `list`: GET `/api/vouchers` - Query params: status, recipient_id
+- `list`: GET `/api/vouchers` - Query params: status, user_id
 - `get`: GET `/api/vouchers/{id}`
 - `get_by_qr`: GET `/api/vouchers/qr/{qr_code}`
-- `create`: POST `/api/vouchers` - Required: recipient_id, inventory_id, issue_date, expiry_date (auto-generates QR code)
+- `create`: POST `/api/vouchers` - Required: user_id, qr_code, inventory_id, issue_date, expiry_date (auto-generates QR code)
 - `update`: PUT `/api/vouchers/{id}`
 - `delete`: DELETE `/api/vouchers/{id}`
 

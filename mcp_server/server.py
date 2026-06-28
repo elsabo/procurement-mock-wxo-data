@@ -18,6 +18,9 @@ Config (env):
 from __future__ import annotations
 
 import os
+
+# Load variables from the local .env file
+from dotenv import load_dotenv
 from typing import Any, Optional
 
 import httpx
@@ -36,6 +39,8 @@ from models import (
     VoucherCreate, VoucherUpdate,
     AgreementCreate, AgreementUpdate,
 )
+
+load_dotenv()
 
 API_BASE = os.getenv("PROCUREMENT_API_BASE", "http://localhost:8080")
 API_TOKEN = os.getenv("PROCUREMENT_API_TOKEN")

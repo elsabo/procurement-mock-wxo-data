@@ -263,7 +263,8 @@ VoucherStatus = Literal["Active", "Used", "Expired", "Cancelled"]
 
 
 class VoucherCreate(_Base):
-    recipient_id: int
+    user_id: int
+    qr_code: str
     inventory_id: int
     issue_date: date
     expiry_date: date

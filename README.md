@@ -189,7 +189,7 @@ cemex-procurement/
    # Prepare env file
 LICENSE=accept
 DB2INSTANCE=db2inst1
-DB2INST1_PASSWORD=Iv3S1WillB3OfS!
+DB2INST1_PASSWORD=<local_pwd>
 DBNAME=testdb
 BLU=false
 ENABLE_ORACLE_COMPATIBILITY=false
