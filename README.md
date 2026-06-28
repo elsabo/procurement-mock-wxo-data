@@ -220,10 +220,14 @@ podman run -h db2server \
    # Connect to container and create DB2 database:
 ```bash
 podman exec -it db2server bash -c "su - db2inst1"
+
+
 ```
    # Once in the command line of the container manually create the database
 ```bash
-db2 "CREATE DATABASE cx_proc_db USING CODESET UTF-8 TERRITORY US COLLATE USING SYSTEM"
+db2start
+
+db2 "CREATE DATABASE cxprocdb USING CODESET UTF-8 TERRITORY US COLLATE USING SYSTEM"
 ```
 
    # Connect an external database IDE nd connect to the local server

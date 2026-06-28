@@ -36,9 +36,44 @@ echo -e "${GREEN}========================================${NC}"
 # --- Preconditions --------------------------------------------------------
 command -v ibmcloud >/dev/null || { echo -e "${RED}IBM Cloud CLI not installed${NC}"; exit 1; }
 if ! ibmcloud resource groups &>/dev/null; then
-    echo -e "${YELLOW}Not logged in. Run: ibmcloud login --sso${NC}"; exit 1
+    echo -e "${YELLOW}Not logged in. Run: ibmcloud login --sso${NC}";
+    if ! ibmcloud login --sso; then
+        echo -e "${RED}Login failed. Please try again.${NC}"
+        exit 1
+    fi
+    echo -e "${GREEN}✓ Login successful${NC}"
+    echo ""
 fi
-ibmcloud ce project select --name "$PROJECT_NAME"
+
+# Select resource group
+echo ""
+echo -e "${YELLOW}Available resource groups:${NC}"
+ibmcloud resource groups
+
+echo ""
+read -p "Enter your resource group name (or press Enter for 'default'): " RESOURCE_GROUP
+RESOURCE_GROUP=${RESOURCE_GROUP:-default}
+
+if ! ibmcloud target -g "$RESOURCE_GROUP"; then
+    echo -e "${RED}Error: Failed to target resource group '$RESOURCE_GROUP'${NC}"
+    exit 1
+fi
+
+echo -e "${GREEN}✓ Targeted resource group: $RESOURCE_GROUP${NC}"
+
+# Check if project exists, create if not
+echo ""
+echo -e "${YELLOW}Checking Code Engine project...${NC}"
+if ibmcloud ce project get --name "$PROJECT_NAME" &> /dev/null; then
+    echo -e "${GREEN}Project '$PROJECT_NAME' exists${NC}"
+    ibmcloud ce project select --name "$PROJECT_NAME"
+else
+    echo -e "${YELLOW}Creating project '$PROJECT_NAME'...${NC}"
+    ibmcloud ce project create --name "$PROJECT_NAME"
+    ibmcloud ce project select --name "$PROJECT_NAME"
+fi
+
+# reomved by S -- ibmcloud ce project select --name "$PROJECT_NAME"
 
 # --- Wire up PROCUREMENT_API_BASE via the PRIVATE in-cluster endpoint ------
 # API and MCP run as separate apps in the same project, so the MCP server reaches
@@ -50,8 +85,8 @@ echo -e "${GREEN}PROCUREMENT_API_BASE = $API_URL${NC}  ${YELLOW}(private in-clus
 # --- Build & push the image (amd64 for Code Engine) -----------------------
 IMAGE_URL="us.icr.io/$REGISTRY_NAMESPACE/$IMAGE_NAME:latest"
 echo -e "${YELLOW}Logging in to IBM Container Registry...${NC}"
-ibmcloud cr login --client podman
 podman login us.icr.io -u iamapikey -p "$CR_API_KEY"
+ibmcloud cr login --client podman
 
 echo -e "${YELLOW}Building $IMAGE_URL (amd64)...${NC}"
 podman build --arch amd64 -t "$IMAGE_URL" "$BUILD_CONTEXT"
