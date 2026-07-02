@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+
+{% block title %}Purchase Requests - CEMEX Procurement System{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h2>Purchase Requests</h2>
+
+    <div class="filters">
+        <input
+            type="text"
+            name="search"
+            placeholder="Search by requestor or justification..."
+            hx-get="/htmx/purchase-requests-table"
+            hx-trigger="keyup changed delay:500ms"
+            hx-target="#purchase-requests-table"
+            hx-include="[name='status'],[name='request_type']"
+        >
+        <select
+            name="status"
+            hx-get="/htmx/purchase-requests-table"
+            hx-trigger="change"
+            hx-target="#purchase-requests-table"
+            hx-include="[name='search'],[name='request_type']"
+        >
+            <option value="">All Statuses</option>
+            <option value="Draft">Draft</option>
+            <option value="Pending Quotes">Pending Quotes</option>
+            <option value="Quotes Received">Quotes Received</option>
+            <option value="Approved">Approved</option>
+            <option value="Rejected">Rejected</option>
+            <option value="Converted">Converted</option>
+        </select>
+        <select
+            name="request_type"
+            hx-get="/htmx/purchase-requests-table"
+            hx-trigger="change"
+            hx-target="#purchase-requests-table"
+            hx-include="[name='search'],[name='status']"
+        >
+            <option value="">All Types</option>
+            <option value="Material">Material</option>
+            <option value="Service">Service</option>
+        </select>
+    </div>
+
+    <div class="table-container">
+        <div id="purchase-requests-table" hx-get="/htmx/purchase-requests-table" hx-trigger="load">
+            <div class="loading">
+                <div class="spinner"></div>
+                <p>Loading purchase requests...</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

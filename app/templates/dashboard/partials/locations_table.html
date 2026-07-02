@@ -1,3 +1,7 @@
+<div id="locations-table-inner"
+     hx-get="/htmx/locations-table"
+     hx-trigger="refreshTable from:body"
+     hx-swap="outerHTML">
 {% if locations %}
 <table>
     <thead>
@@ -5,10 +9,11 @@
             <th>ID</th>
             <th>Name</th>
             <th>Type</th>
-            <th>Address</th>
             <th>City</th>
             <th>State</th>
             <th>Country</th>
+            <th>Address</th>
+            <th></th>
         </tr>
     </thead>
     <tbody>
@@ -17,10 +22,16 @@
             <td>{{ location.location_id }}</td>
             <td><strong>{{ location.name }}</strong></td>
             <td><span class="badge badge-info">{{ location.location_type }}</span></td>
-            <td>{{ location.address }}</td>
-            <td>{{ location.city }}</td>
-            <td>{{ location.state }}</td>
+            <td>{{ location.city or '—' }}</td>
+            <td>{{ location.state or '—' }}</td>
             <td>{{ location.country }}</td>
+            <td>{{ location.address }}</td>
+            <td>
+                <button class="btn-view"
+                    hx-get="/htmx/locations/{{ location.location_id }}/modal"
+                    hx-target="#modal-content"
+                    hx-swap="innerHTML">View</button>
+            </td>
         </tr>
         {% endfor %}
     </tbody>
@@ -35,3 +46,4 @@
     <p>Try adjusting your search or filters</p>
 </div>
 {% endif %}
+</div>

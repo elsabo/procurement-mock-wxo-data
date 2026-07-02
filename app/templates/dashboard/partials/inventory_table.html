@@ -1,26 +1,32 @@
+<div id="inventory-table-inner"
+     hx-get="/htmx/inventory-table"
+     hx-trigger="refreshTable from:body"
+     hx-swap="outerHTML">
 {% if inventory %}
 <table>
     <thead>
         <tr>
             <th>ID</th>
-            <th>Material</th>
+            <th>Material Code</th>
+            <th>Material Name</th>
+            <th>Unit</th>
             <th>Location</th>
             <th>Quantity</th>
             <th>Reorder Point</th>
             <th>Status</th>
             <th>Last Updated</th>
+            <th></th>
         </tr>
     </thead>
     <tbody>
         {% for item in inventory %}
         <tr>
             <td>{{ item.inventory_id }}</td>
-            <td>
-                <strong>{{ item.material.internal_code if item.material else 'N/A' }}</strong><br>
-                <small>{{ item.material.short_description if item.material else 'N/A' }}</small>
-            </td>
-            <td>{{ item.location.name if item.location else 'N/A' }}</td>
-            <td>{{ item.quantity }} {{ item.material.unit_of_measure if item.material else '' }}</td>
+            <td><strong>{{ item.material.internal_code if item.material else '—' }}</strong></td>
+            <td>{{ item.material.short_description if item.material else '—' }}</td>
+            <td><span class="badge badge-secondary">{{ item.material.unit_of_measure if item.material else '—' }}</span></td>
+            <td>{{ item.location.name if item.location else '—' }}</td>
+            <td>{{ item.quantity }}</td>
             <td>{{ item.reorder_point }}</td>
             <td>
                 {% if item.quantity < item.reorder_point %}
@@ -29,7 +35,13 @@
                 <span class="badge badge-success">OK</span>
                 {% endif %}
             </td>
-            <td>{{ item.last_updated.strftime('%Y-%m-%d') if item.last_updated else 'N/A' }}</td>
+            <td>{{ item.last_updated.strftime('%Y-%m-%d') if item.last_updated else '—' }}</td>
+            <td>
+                <button class="btn-view"
+                    hx-get="/htmx/inventory/{{ item.inventory_id }}/modal"
+                    hx-target="#modal-content"
+                    hx-swap="innerHTML">View</button>
+            </td>
         </tr>
         {% endfor %}
     </tbody>
@@ -43,3 +55,4 @@
     <p>Try adjusting your search or filters</p>
 </div>
 {% endif %}
+</div>

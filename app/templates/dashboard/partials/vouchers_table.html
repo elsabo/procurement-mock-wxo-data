@@ -1,3 +1,7 @@
+<div id="vouchers-table-inner"
+     hx-get="/htmx/vouchers-table"
+     hx-trigger="refreshTable from:body"
+     hx-swap="outerHTML">
 {% if vouchers %}
 <table>
     <thead>
@@ -5,27 +9,29 @@
             <th>ID</th>
             <th>QR Code</th>
             <th>Recipient</th>
-            <th>Inventory Item</th>
+            <th>Material</th>
+            <th>Location</th>
             <th>Issue Date</th>
             <th>Expiry Date</th>
             <th>Status</th>
+            <th></th>
         </tr>
     </thead>
     <tbody>
         {% for voucher in vouchers %}
         <tr>
             <td>{{ voucher.voucher_id }}</td>
-            <td><code>{{ voucher.qr_code }}</code></td>
-            <td>{{ voucher.recipient.name if voucher.recipient else 'N/A' }}</td>
+            <td><code style="font-size:0.8rem">{{ voucher.qr_code[:20] }}{% if voucher.qr_code|length > 20 %}…{% endif %}</code></td>
+            <td>{{ voucher.user.name if voucher.user else '—' }}</td>
             <td>
                 {% if voucher.inventory and voucher.inventory.material %}
-                {{ voucher.inventory.material.internal_code }}
-                {% else %}
-                N/A
-                {% endif %}
+                <strong>{{ voucher.inventory.material.internal_code }}</strong><br>
+                <small style="color:#666">{{ voucher.inventory.material.short_description }}</small>
+                {% else %}—{% endif %}
             </td>
-            <td>{{ voucher.issue_date.strftime('%Y-%m-%d') if voucher.issue_date else 'N/A' }}</td>
-            <td>{{ voucher.expiry_date.strftime('%Y-%m-%d') if voucher.expiry_date else 'N/A' }}</td>
+            <td>{{ voucher.inventory.location.name if voucher.inventory and voucher.inventory.location else '—' }}</td>
+            <td>{{ voucher.issue_date.strftime('%Y-%m-%d') if voucher.issue_date else '—' }}</td>
+            <td>{{ voucher.expiry_date.strftime('%Y-%m-%d') if voucher.expiry_date else '—' }}</td>
             <td>
                 {% if voucher.status == 'Active' %}
                 <span class="badge badge-success">{{ voucher.status }}</span>
@@ -36,6 +42,12 @@
                 {% else %}
                 <span class="badge badge-secondary">{{ voucher.status }}</span>
                 {% endif %}
+            </td>
+            <td>
+                <button class="btn-view"
+                    hx-get="/htmx/vouchers/{{ voucher.voucher_id }}/modal"
+                    hx-target="#modal-content"
+                    hx-swap="innerHTML">View</button>
             </td>
         </tr>
         {% endfor %}
@@ -50,3 +62,4 @@
     <p>Try adjusting your search or filters</p>
 </div>
 {% endif %}
+</div>

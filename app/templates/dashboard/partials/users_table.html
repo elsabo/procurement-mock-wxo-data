@@ -1,3 +1,7 @@
+<div id="users-table-inner"
+     hx-get="/htmx/users-table"
+     hx-trigger="refreshTable from:body"
+     hx-swap="outerHTML">
 {% if users %}
 <table>
     <thead>
@@ -7,16 +11,23 @@
             <th>Role</th>
             <th>Location</th>
             <th>Manager</th>
+            <th></th>
         </tr>
     </thead>
     <tbody>
         {% for user in users %}
         <tr>
             <td>{{ user.user_id }}</td>
-            <td><strong>{{ user.name }}</strong></td>
+            <td><strong>{{ user.name }}</strong>{% if user.email %}<br><small style="color:#666;font-weight:400">{{ user.email }}</small>{% endif %}</td>
             <td><span class="badge badge-info">{{ user.role }}</span></td>
-            <td>{{ user.location.name if user.location else 'N/A' }}</td>
-            <td>{{ user.manager.name if user.manager else 'N/A' }}</td>
+            <td>{{ user.location.name if user.location else '—' }}</td>
+            <td>{{ user.manager.name if user.manager else '—' }}</td>
+            <td>
+                <button class="btn-view"
+                    hx-get="/htmx/users/{{ user.user_id }}/modal"
+                    hx-target="#modal-content"
+                    hx-swap="innerHTML">View</button>
+            </td>
         </tr>
         {% endfor %}
     </tbody>
@@ -30,3 +41,4 @@
     <p>Try adjusting your search or filters</p>
 </div>
 {% endif %}
+</div>

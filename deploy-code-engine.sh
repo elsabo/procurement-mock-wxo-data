@@ -85,7 +85,7 @@ echo -e "${GREEN}✓ Targeted resource group: $RESOURCE_GROUP${NC}"
 # Check if project exists, create if not
 echo ""
 echo -e "${YELLOW}Checking Code Engine project...${NC}"
-if ibmcloud ce project get --name "$PROJECT_NAME" &> /dev/null; then
+if ibmcloud ce project list --output json | jq -e ".[] | select(.name == \"cx-procurement-demo\")" &> /dev/null; then
     echo -e "${GREEN}Project '$PROJECT_NAME' exists${NC}"
     ibmcloud ce project select --name "$PROJECT_NAME"
 else

@@ -1,0 +1,111 @@
+<div class="modal-header">
+    <h3>Purchase Request #{{ pr.purchase_request_id }}</h3>
+    <button class="modal-close" onclick="document.body.dispatchEvent(new Event('closeModal'))">&#x2715;</button>
+</div>
+<div class="modal-body">
+    <!-- Status banner -->
+    <div style="margin-bottom:1.25rem;display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap">
+        {% if pr.status == 'Approved' %}<span class="badge badge-success" style="font-size:0.85rem;padding:0.4rem 1rem">{{ pr.status }}</span>
+        {% elif pr.status == 'Converted' %}<span class="badge badge-info" style="font-size:0.85rem;padding:0.4rem 1rem">{{ pr.status }}</span>
+        {% elif pr.status == 'Rejected' %}<span class="badge badge-danger" style="font-size:0.85rem;padding:0.4rem 1rem">{{ pr.status }}</span>
+        {% elif pr.status == 'Draft' %}<span class="badge badge-warning" style="font-size:0.85rem;padding:0.4rem 1rem">{{ pr.status }}</span>
+        {% else %}<span class="badge badge-secondary" style="font-size:0.85rem;padding:0.4rem 1rem">{{ pr.status }}</span>{% endif %}
+
+        {% if pr.status not in ['Approved', 'Converted', 'Rejected'] %}
+        <button class="btn-action btn-approve"
+            hx-post="/api/purchase-requests/{{ pr.purchase_request_id }}/approve"
+            hx-vals='{"approved_by_id": 1}'
+            hx-swap="none"
+            onclick="if(!confirm('Approve this request?')) event.preventDefault()">Approve</button>
+        {% endif %}
+
+        {% if pr.status == 'Approved' and not pr.converted_to_po_id %}
+        <button class="btn-action btn-convert"
+            hx-post="/api/purchase-requests/{{ pr.purchase_request_id }}/convert-to-po"
+            hx-swap="none"
+            onclick="if(!confirm('Convert to Purchase Order?')) event.preventDefault()">Convert to PO</button>
+        {% endif %}
+
+        {% if pr.converted_to_po_id %}
+        <span style="font-size:0.85rem;color:#003D7A">→ PO #{{ pr.converted_to_po_id }}</span>
+        {% endif %}
+    </div>
+
+    <form hx-put="/htmx/purchase-requests/{{ pr.purchase_request_id }}/update"
+          hx-swap="none"
+          hx-encoding="application/x-www-form-urlencoded">
+
+        <div class="modal-section">
+            <div class="modal-section-title">Request Details</div>
+            <div class="modal-grid">
+                <div class="form-group">
+                    <label>Type</label>
+                    <select name="request_type">
+                        <option value="Material" {% if pr.request_type == 'Material' %}selected{% endif %}>Material</option>
+                        <option value="Service" {% if pr.request_type == 'Service' %}selected{% endif %}>Service</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Status</label>
+                    <select name="status">
+                        {% for s in ['Draft', 'Pending Quotes', 'Quotes Received', 'Approved', 'Rejected', 'Converted'] %}
+                        <option value="{{ s }}" {% if pr.status == s %}selected{% endif %}>{{ s }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Requestor (read-only)</label>
+                    <input type="text" readonly value="{{ pr.requestor.name if pr.requestor else '—' }}">
+                </div>
+                <div class="form-group">
+                    <label>Location</label>
+                    <select name="location_id" required>
+                        {% for loc in all_locations %}
+                        <option value="{{ loc.location_id }}" {% if pr.location_id == loc.location_id %}selected{% endif %}>{{ loc.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Total Estimated Cost</label>
+                    <input type="number" step="0.01" name="total_estimated_cost" value="{{ pr.total_estimated_cost }}">
+                </div>
+                <div class="form-group">
+                    <label>Required By</label>
+                    <input type="date" name="required_by_date" value="{{ pr.required_by_date.strftime('%Y-%m-%d') if pr.required_by_date else '' }}">
+                </div>
+                <div class="form-group">
+                    <label>Request Date (read-only)</label>
+                    <input type="text" readonly value="{{ pr.request_date.strftime('%Y-%m-%d') if pr.request_date else '—' }}">
+                </div>
+                {% if pr.approved_by %}
+                <div class="form-group">
+                    <label>Approved By</label>
+                    <input type="text" readonly value="{{ pr.approved_by.name }} on {{ pr.approval_date.strftime('%Y-%m-%d') if pr.approval_date else '' }}">
+                </div>
+                {% endif %}
+            </div>
+            <div class="modal-grid full" style="margin-top:0.75rem">
+                <div class="form-group">
+                    <label>Justification</label>
+                    <textarea name="justification">{{ pr.justification or '' }}</textarea>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal-actions">
+            <button type="submit" class="btn-action btn-save">Save Changes</button>
+            <button type="button" class="btn-action btn-delete"
+                onclick="if(confirm('Delete this purchase request?')) { fetch('/api/purchase-requests/{{ pr.purchase_request_id }}', {method:'DELETE'}).then(()=>{ document.body.dispatchEvent(new Event('closeModal')); document.body.dispatchEvent(new Event('refreshTable')); }); }">Delete</button>
+        </div>
+    </form>
+
+    <div class="modal-section" style="margin-top:1.5rem">
+        <div class="modal-section-title">Vendor Quotes</div>
+        {% include 'dashboard/partials/modal_pr_vendors.html' %}
+    </div>
+
+    <div class="modal-section" style="margin-top:1.5rem">
+        <div class="modal-section-title">Requested Items</div>
+        {% include 'dashboard/partials/modal_pr_items.html' %}
+    </div>
+</div>

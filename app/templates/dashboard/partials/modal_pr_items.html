@@ -1,0 +1,76 @@
+<div id="pr-items-section">
+{% if pr.request_type == 'Material' %}
+    <div class="modal-section-title" style="margin-bottom:0.75rem">Materials Requested</div>
+    <ul class="rel-list" id="rel-pr-materials-list">
+        {% for prm in pr.materials %}
+        <li>
+            <span>
+                <strong>{{ prm.material.internal_code if prm.material else prm.material_id }}</strong>
+                {% if prm.material %} — {{ prm.material.short_description }}{% endif %}
+                <span class="badge badge-secondary" style="margin-left:6px">qty: {{ prm.quantity }}</span>
+                {% if prm.estimated_unit_cost %}<span class="badge badge-secondary" style="margin-left:2px">~${{ "%.2f"|format(prm.estimated_unit_cost) }}/unit</span>{% endif %}
+            </span>
+            <button class="btn-action btn-remove"
+                hx-delete="/htmx/purchase-requests/{{ pr.purchase_request_id }}/materials/{{ prm.material_id }}"
+                hx-target="#pr-items-section"
+                hx-swap="outerHTML">Remove</button>
+        </li>
+        {% else %}
+        <li class="rel-list-empty">No materials added yet.</li>
+        {% endfor %}
+    </ul>
+    <div class="rel-add-row">
+        <select id="pr-mat-select">
+            <option value="">— Select material —</option>
+            {% set current_ids = pr.materials | map(attribute='material_id') | list %}
+            {% for m in all_materials %}
+            {% if m.material_id not in current_ids %}
+            <option value="{{ m.material_id }}">{{ m.internal_code }} — {{ m.short_description }}</option>
+            {% endif %}
+            {% endfor %}
+        </select>
+        <input type="number" id="pr-mat-qty" placeholder="Qty" min="0.01" step="0.01" value="1" style="max-width:70px">
+        <input type="number" id="pr-mat-cost" placeholder="Est. unit cost" min="0" step="0.01" style="max-width:100px">
+        <button class="btn-action btn-add"
+            hx-post="/htmx/purchase-requests/{{ pr.purchase_request_id }}/materials"
+            hx-vals='js:{"material_id": document.getElementById("pr-mat-select").value, "quantity": document.getElementById("pr-mat-qty").value, "estimated_unit_cost": document.getElementById("pr-mat-cost").value}'
+            hx-target="#pr-items-section"
+            hx-swap="outerHTML">Add</button>
+    </div>
+{% else %}
+    <div class="modal-section-title" style="margin-bottom:0.75rem">Services Requested</div>
+    <ul class="rel-list" id="rel-pr-services-list">
+        {% for prs in pr.services %}
+        <li>
+            <span>
+                {{ prs.service.short_description if prs.service else prs.service_id }}
+                {% if prs.estimated_cost %}<span class="badge badge-secondary" style="margin-left:6px">~${{ "%.2f"|format(prs.estimated_cost) }}</span>{% endif %}
+            </span>
+            <button class="btn-action btn-remove"
+                hx-delete="/htmx/purchase-requests/{{ pr.purchase_request_id }}/services/{{ prs.service_id }}"
+                hx-target="#pr-items-section"
+                hx-swap="outerHTML">Remove</button>
+        </li>
+        {% else %}
+        <li class="rel-list-empty">No services added yet.</li>
+        {% endfor %}
+    </ul>
+    <div class="rel-add-row">
+        <select id="pr-svc-select">
+            <option value="">— Select service —</option>
+            {% set current_ids = pr.services | map(attribute='service_id') | list %}
+            {% for s in all_services %}
+            {% if s.service_id not in current_ids %}
+            <option value="{{ s.service_id }}">{{ s.short_description }}</option>
+            {% endif %}
+            {% endfor %}
+        </select>
+        <input type="number" id="pr-svc-cost" placeholder="Est. cost" min="0" step="0.01" style="max-width:100px">
+        <button class="btn-action btn-add"
+            hx-post="/htmx/purchase-requests/{{ pr.purchase_request_id }}/services"
+            hx-vals='js:{"service_id": document.getElementById("pr-svc-select").value, "estimated_cost": document.getElementById("pr-svc-cost").value}'
+            hx-target="#pr-items-section"
+            hx-swap="outerHTML">Add</button>
+    </div>
+{% endif %}
+</div>

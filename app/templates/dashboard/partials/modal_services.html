@@ -1,0 +1,49 @@
+<div class="modal-header">
+    <h3>Service #{{ service.service_id }}</h3>
+    <button class="modal-close" onclick="document.body.dispatchEvent(new Event('closeModal'))">&#x2715;</button>
+</div>
+<div class="modal-body">
+    <form hx-put="/htmx/services/{{ service.service_id }}/update"
+          hx-swap="none"
+          hx-encoding="application/x-www-form-urlencoded">
+
+        <div class="modal-section">
+            <div class="modal-section-title">Details</div>
+            <div class="modal-grid full">
+                <div class="form-group">
+                    <label>Short Description</label>
+                    <input type="text" name="short_description" value="{{ service.short_description }}" required>
+                </div>
+                <div class="form-group" style="margin-top:0.75rem">
+                    <label>Long Description</label>
+                    <textarea name="long_description">{{ service.long_description or '' }}</textarea>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal-section">
+            <div class="modal-section-title">Timestamps</div>
+            <div class="modal-grid">
+                <div class="form-group">
+                    <label>Created</label>
+                    <input type="text" readonly value="{{ service.created_at.strftime('%Y-%m-%d %H:%M') if service.created_at else '—' }}">
+                </div>
+                <div class="form-group">
+                    <label>Updated</label>
+                    <input type="text" readonly value="{{ service.updated_at.strftime('%Y-%m-%d %H:%M') if service.updated_at else '—' }}">
+                </div>
+            </div>
+        </div>
+
+        <div class="modal-actions">
+            <button type="submit" class="btn-action btn-save">Save Changes</button>
+            <button type="button" class="btn-action btn-delete"
+                onclick="if(confirm('Delete this service?')) { fetch('/api/services/{{ service.service_id }}', {method:'DELETE'}).then(()=>{ document.body.dispatchEvent(new Event('closeModal')); document.body.dispatchEvent(new Event('refreshTable')); }); }">Delete</button>
+        </div>
+    </form>
+
+    <div class="modal-section" style="margin-top:1.5rem">
+        <div class="modal-section-title">Vendors</div>
+        {% include 'dashboard/partials/modal_services_vendors.html' %}
+    </div>
+</div>

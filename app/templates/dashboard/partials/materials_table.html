@@ -1,3 +1,7 @@
+<div id="materials-table-inner"
+     hx-get="/htmx/materials-table"
+     hx-trigger="refreshTable from:body"
+     hx-swap="outerHTML">
 {% if materials %}
 <table>
     <thead>
@@ -7,6 +11,7 @@
             <th>Description</th>
             <th>Unit</th>
             <th>Vendor</th>
+            <th></th>
         </tr>
     </thead>
     <tbody>
@@ -14,9 +19,20 @@
         <tr>
             <td>{{ material.material_id }}</td>
             <td><strong>{{ material.internal_code }}</strong></td>
-            <td>{{ material.short_description }}</td>
+            <td>
+                {{ material.short_description }}
+                {% if material.long_description %}
+                <br><small style="color:#666;font-weight:400">{{ material.long_description[:80] }}{% if material.long_description|length > 80 %}…{% endif %}</small>
+                {% endif %}
+            </td>
             <td><span class="badge badge-secondary">{{ material.unit_of_measure }}</span></td>
-            <td>{{ material.vendor.vendor_name if material.vendor else 'N/A' }}</td>
+            <td>{{ material.vendor.vendor_name if material.vendor else '—' }}</td>
+            <td>
+                <button class="btn-view"
+                    hx-get="/htmx/materials/{{ material.material_id }}/modal"
+                    hx-target="#modal-content"
+                    hx-swap="innerHTML">View</button>
+            </td>
         </tr>
         {% endfor %}
     </tbody>
@@ -30,3 +46,4 @@
     <p>Try adjusting your search</p>
 </div>
 {% endif %}
+</div>

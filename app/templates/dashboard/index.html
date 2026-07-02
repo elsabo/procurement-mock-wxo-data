@@ -70,7 +70,13 @@ document.body.addEventListener('htmx:afterSwap', function(event) {
                         <div class="value">${stats.purchase_orders}</div>
                         <div class="subtext">${stats.active_purchase_orders} active</div>
                     </div>
-                    
+
+                    <div class="stat-card">
+                        <h3>Purchase Requests</h3>
+                        <div class="value">${stats.purchase_requests}</div>
+                        <div class="subtext">${stats.active_purchase_requests} active</div>
+                    </div>
+
                     <div class="stat-card">
                         <h3>Vouchers</h3>
                         <div class="value">${stats.vouchers}</div>
@@ -103,6 +109,9 @@ document.body.addEventListener('htmx:afterSwap', function(event) {
         </a>
         <a href="/purchase-orders" style="padding: 1.5rem; background: linear-gradient(135deg, #E8F5E9 0%, #C8E6C9 100%); border-radius: 4px; text-decoration: none; color: #2E7D32; font-weight: 700; text-align: center; transition: all 0.2s; border: 2px solid #A5D6A7; font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.03em; box-shadow: 0 2px 4px rgba(0,0,0,0.08);">
             Purchase Orders
+        </a>
+        <a href="/purchase-requests" style="padding: 1.5rem; background: linear-gradient(135deg, #FFF3E0 0%, #FFE0B2 100%); border-radius: 4px; text-decoration: none; color: #E65100; font-weight: 700; text-align: center; transition: all 0.2s; border: 2px solid #FFCC80; font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.03em; box-shadow: 0 2px 4px rgba(0,0,0,0.08);">
+            Purchase Requests
         </a>
     </div>
 </div>

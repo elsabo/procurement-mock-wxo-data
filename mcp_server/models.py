@@ -207,6 +207,7 @@ class PurchaseOrderCreate(_Base):
     location_id: int
     order_type: OrderType
     request_date: date
+    total_cost: float = 0.0
     fulfillment_date: Optional[date] = None
     status: Optional[PurchaseOrderStatus] = None
     materials: Optional[List[POMaterialLine]] = None

@@ -1,3 +1,7 @@
+<div id="maintenance-orders-table-inner"
+     hx-get="/htmx/maintenance-orders-table"
+     hx-trigger="refreshTable from:body"
+     hx-swap="outerHTML">
 {% if orders %}
 <table>
     <thead>
@@ -7,18 +11,22 @@
             <th>Equipment</th>
             <th>Location</th>
             <th>Requestor</th>
+            <th>Assigned To</th>
             <th>Status</th>
             <th>Request Date</th>
+            <th>Execution Date</th>
+            <th></th>
         </tr>
     </thead>
     <tbody>
         {% for order in orders %}
         <tr>
             <td>{{ order.maintenance_order_id }}</td>
-            <td><strong>{{ order.order_name }}</strong><br><small>{{ order.short_description }}</small></td>
+            <td><strong>{{ order.order_name }}</strong><br><small style="color:#666;font-weight:400">{{ order.short_description }}</small></td>
             <td>{{ order.equipment_name }}</td>
-            <td>{{ order.location.name if order.location else 'N/A' }}</td>
-            <td>{{ order.requestor.name if order.requestor else 'N/A' }}</td>
+            <td>{{ order.location.name if order.location else '—' }}</td>
+            <td>{{ order.requestor.name if order.requestor else '—' }}</td>
+            <td>{% if order.assigned_to %}{{ order.assigned_to.name }}{% else %}<span style="color:#999">Unassigned</span>{% endif %}</td>
             <td>
                 {% if order.status == 'Completed' %}
                 <span class="badge badge-success">{{ order.status }}</span>
@@ -30,7 +38,14 @@
                 <span class="badge badge-secondary">{{ order.status }}</span>
                 {% endif %}
             </td>
-            <td>{{ order.request_date.strftime('%Y-%m-%d') if order.request_date else 'N/A' }}</td>
+            <td>{{ order.request_date.strftime('%Y-%m-%d') if order.request_date else '—' }}</td>
+            <td>{{ order.execution_date.strftime('%Y-%m-%d') if order.execution_date else '—' }}</td>
+            <td>
+                <button class="btn-view"
+                    hx-get="/htmx/maintenance-orders/{{ order.maintenance_order_id }}/modal"
+                    hx-target="#modal-content"
+                    hx-swap="innerHTML">View</button>
+            </td>
         </tr>
         {% endfor %}
     </tbody>
@@ -44,3 +59,4 @@
     <p>Try adjusting your search or filters</p>
 </div>
 {% endif %}
+</div>

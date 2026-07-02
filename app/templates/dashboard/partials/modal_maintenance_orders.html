@@ -1,0 +1,82 @@
+<div class="modal-header">
+    <h3>Maintenance Order #{{ order.maintenance_order_id }}</h3>
+    <button class="modal-close" onclick="document.body.dispatchEvent(new Event('closeModal'))">&#x2715;</button>
+</div>
+<div class="modal-body">
+    <form hx-put="/htmx/maintenance-orders/{{ order.maintenance_order_id }}/update"
+          hx-swap="none"
+          hx-encoding="application/x-www-form-urlencoded">
+
+        <div class="modal-section">
+            <div class="modal-section-title">Order Details</div>
+            <div class="modal-grid">
+                <div class="form-group">
+                    <label>Order Name</label>
+                    <input type="text" name="order_name" value="{{ order.order_name }}" required>
+                </div>
+                <div class="form-group">
+                    <label>Equipment Name</label>
+                    <input type="text" name="equipment_name" value="{{ order.equipment_name }}" required>
+                </div>
+                <div class="form-group">
+                    <label>Status</label>
+                    <select name="status">
+                        {% for s in ['Pending', 'In Progress', 'Completed', 'Cancelled'] %}
+                        <option value="{{ s }}" {% if order.status == s %}selected{% endif %}>{{ s }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Location</label>
+                    <select name="location_id" required>
+                        {% for loc in all_locations %}
+                        <option value="{{ loc.location_id }}" {% if order.location_id == loc.location_id %}selected{% endif %}>{{ loc.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Requestor (read-only)</label>
+                    <input type="text" readonly value="{{ order.requestor.name if order.requestor else '—' }}">
+                </div>
+                <div class="form-group">
+                    <label>Assigned To</label>
+                    <select name="assigned_to_id">
+                        <option value="">— Unassigned —</option>
+                        {% for u in all_users %}
+                        <option value="{{ u.user_id }}" {% if order.assigned_to_id == u.user_id %}selected{% endif %}>{{ u.name }} ({{ u.role }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Request Date (read-only)</label>
+                    <input type="text" readonly value="{{ order.request_date.strftime('%Y-%m-%d') if order.request_date else '—' }}">
+                </div>
+                <div class="form-group">
+                    <label>Execution Date</label>
+                    <input type="date" name="execution_date" value="{{ order.execution_date.strftime('%Y-%m-%d') if order.execution_date else '' }}">
+                </div>
+            </div>
+            <div class="modal-grid full" style="margin-top:0.75rem">
+                <div class="form-group">
+                    <label>Short Description</label>
+                    <input type="text" name="short_description" value="{{ order.short_description }}" required>
+                </div>
+                <div class="form-group" style="margin-top:0.75rem">
+                    <label>Long Description</label>
+                    <textarea name="long_description">{{ order.long_description or '' }}</textarea>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal-actions">
+            <button type="submit" class="btn-action btn-save">Save Changes</button>
+            <button type="button" class="btn-action btn-delete"
+                onclick="if(confirm('Delete this maintenance order?')) { fetch('/api/maintenance-orders/{{ order.maintenance_order_id }}', {method:'DELETE'}).then(()=>{ document.body.dispatchEvent(new Event('closeModal')); document.body.dispatchEvent(new Event('refreshTable')); }); }">Delete</button>
+        </div>
+    </form>
+
+    <div class="modal-section" style="margin-top:1.5rem">
+        <div class="modal-section-title">Materials Used</div>
+        {% include 'dashboard/partials/modal_mo_materials.html' %}
+    </div>
+</div>

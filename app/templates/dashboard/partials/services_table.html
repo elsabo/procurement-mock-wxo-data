@@ -1,10 +1,16 @@
+<div id="services-table-inner"
+     hx-get="/htmx/services-table"
+     hx-trigger="refreshTable from:body"
+     hx-swap="outerHTML">
 {% if services %}
 <table>
     <thead>
         <tr>
             <th>ID</th>
-            <th>Description</th>
-            <th>Details</th>
+            <th>Short Description</th>
+            <th>Full Description</th>
+            <th>Vendors</th>
+            <th></th>
         </tr>
     </thead>
     <tbody>
@@ -12,7 +18,19 @@
         <tr>
             <td>{{ service.service_id }}</td>
             <td><strong>{{ service.short_description }}</strong></td>
-            <td>{{ service.long_description or 'N/A' }}</td>
+            <td>{{ (service.long_description or '—')[:100] }}{% if service.long_description and service.long_description|length > 100 %}…{% endif %}</td>
+            <td>
+                {% if service.vendors %}
+                    {% for v in service.vendors[:2] %}<span class="badge badge-secondary" style="margin-right:2px">{{ v.vendor_name }}</span>{% endfor %}
+                    {% if service.vendors|length > 2 %}<span style="color:#999;font-size:0.8rem">+{{ service.vendors|length - 2 }} more</span>{% endif %}
+                {% else %}—{% endif %}
+            </td>
+            <td>
+                <button class="btn-view"
+                    hx-get="/htmx/services/{{ service.service_id }}/modal"
+                    hx-target="#modal-content"
+                    hx-swap="innerHTML">View</button>
+            </td>
         </tr>
         {% endfor %}
     </tbody>
@@ -27,3 +45,4 @@
     <p>Try adjusting your search</p>
 </div>
 {% endif %}
+</div>

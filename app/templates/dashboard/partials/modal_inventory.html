@@ -1,0 +1,68 @@
+<div class="modal-header">
+    <h3>Inventory #{{ item.inventory_id }}</h3>
+    <button class="modal-close" onclick="document.body.dispatchEvent(new Event('closeModal'))">&#x2715;</button>
+</div>
+<div class="modal-body">
+    {% if item.material %}
+    <div style="background:#F0F7FF;border-left:4px solid #003D7A;padding:0.75rem 1rem;border-radius:0 4px 4px 0;margin-bottom:1.25rem">
+        <strong>{{ item.material.internal_code }}</strong> — {{ item.material.short_description }}
+        <span class="badge badge-secondary" style="margin-left:8px">{{ item.material.unit_of_measure }}</span>
+        {% if item.quantity < item.reorder_point %}
+        <span class="badge badge-danger" style="margin-left:4px">Low Stock</span>
+        {% else %}
+        <span class="badge badge-success" style="margin-left:4px">OK</span>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    <form hx-put="/htmx/inventory/{{ item.inventory_id }}/update"
+          hx-swap="none"
+          hx-encoding="application/x-www-form-urlencoded">
+
+        <div class="modal-section">
+            <div class="modal-section-title">Item</div>
+            <div class="modal-grid">
+                <div class="form-group">
+                    <label>Material</label>
+                    <select name="material_id" required>
+                        {% for m in all_materials %}
+                        <option value="{{ m.material_id }}" {% if item.material_id == m.material_id %}selected{% endif %}>{{ m.internal_code }} — {{ m.short_description }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Location</label>
+                    <select name="location_id" required>
+                        {% for loc in all_locations %}
+                        <option value="{{ loc.location_id }}" {% if item.location_id == loc.location_id %}selected{% endif %}>{{ loc.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Quantity</label>
+                    <input type="number" step="0.01" name="quantity" value="{{ item.quantity }}" required>
+                </div>
+                <div class="form-group">
+                    <label>Reorder Point</label>
+                    <input type="number" step="0.01" name="reorder_point" value="{{ item.reorder_point }}" required>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal-section">
+            <div class="modal-section-title">Timestamps</div>
+            <div class="modal-grid full">
+                <div class="form-group">
+                    <label>Last Updated</label>
+                    <input type="text" readonly value="{{ item.last_updated.strftime('%Y-%m-%d %H:%M') if item.last_updated else '—' }}">
+                </div>
+            </div>
+        </div>
+
+        <div class="modal-actions">
+            <button type="submit" class="btn-action btn-save">Save Changes</button>
+            <button type="button" class="btn-action btn-delete"
+                onclick="if(confirm('Delete this inventory item?')) { fetch('/api/inventory/{{ item.inventory_id }}', {method:'DELETE'}).then(()=>{ document.body.dispatchEvent(new Event('closeModal')); document.body.dispatchEvent(new Event('refreshTable')); }); }">Delete</button>
+        </div>
+    </form>
+</div>

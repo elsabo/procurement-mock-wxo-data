@@ -1,0 +1,54 @@
+<div id="pr-vendors-section">
+    <table class="quote-table">
+        <thead>
+            <tr>
+                <th>Vendor</th>
+                <th>Quote Status</th>
+                <th>Quoted Amount</th>
+                <th>Quote Date</th>
+                <th>Notes</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for prv in pr.vendors %}
+            <tr>
+                <td><strong>{{ prv.vendor.vendor_name if prv.vendor else prv.vendor_id }}</strong></td>
+                <td>
+                    {% if prv.quote_status == 'Selected' %}<span class="badge badge-success">{{ prv.quote_status }}</span>
+                    {% elif prv.quote_status == 'Quoted' %}<span class="badge badge-info">{{ prv.quote_status }}</span>
+                    {% elif prv.quote_status == 'Declined' %}<span class="badge badge-danger">{{ prv.quote_status }}</span>
+                    {% else %}<span class="badge badge-warning">{{ prv.quote_status }}</span>{% endif %}
+                </td>
+                <td>{% if prv.quoted_amount %}${{ "%.2f"|format(prv.quoted_amount) }}{% else %}—{% endif %}</td>
+                <td>{{ prv.quote_date.strftime('%Y-%m-%d') if prv.quote_date else '—' }}</td>
+                <td style="max-width:140px;font-size:0.8rem">{{ prv.quote_notes or '—' }}</td>
+                <td>
+                    <button class="btn-action btn-remove"
+                        hx-delete="/htmx/purchase-requests/{{ pr.purchase_request_id }}/vendors/{{ prv.vendor_id }}"
+                        hx-target="#pr-vendors-section"
+                        hx-swap="outerHTML">Remove</button>
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6" style="text-align:center;color:#999;padding:1rem">No vendors added yet.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    <div class="rel-add-row" style="margin-top:0.75rem">
+        <select id="pr-vendor-select">
+            <option value="">— Select vendor —</option>
+            {% set current_ids = pr.vendors | map(attribute='vendor_id') | list %}
+            {% for v in all_vendors %}
+            {% if v.vendor_id not in current_ids %}
+            <option value="{{ v.vendor_id }}">{{ v.vendor_name }}</option>
+            {% endif %}
+            {% endfor %}
+        </select>
+        <button class="btn-action btn-add"
+            hx-post="/htmx/purchase-requests/{{ pr.purchase_request_id }}/vendors"
+            hx-vals='js:{"vendor_id": document.getElementById("pr-vendor-select").value}'
+            hx-target="#pr-vendors-section"
+            hx-swap="outerHTML">Add Vendor</button>
+    </div>
+</div>

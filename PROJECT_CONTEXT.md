@@ -9,7 +9,7 @@
 ## 📋 Project Overview
 
 ### Purpose
-A complete procurement management system for CEMEX (Mexican building materials company) that manages vendors, materials, services, inventory, maintenance orders, purchase orders, purchase requests, vouchers, and agreements across multiple locations.
+A procurement management system for CEMEX (Mexican building materials company) that manages vendors, materials, services, inventory, maintenance orders, purchase orders, purchase requests, vouchers, and agreements across multiple locations.
 
 ### Key Features
 - **Web Dashboard**: HTMX-powered UI with CEMEX brand styling
@@ -39,12 +39,12 @@ A complete procurement management system for CEMEX (Mexican building materials c
 - **Custom CSS** - CEMEX design system implementation
 
 ### Database
-- **MySQL** - Hosted on IBM Cloud TechZone
-- **Host**: `na4.services.cloud.techzone.ibm.com:24398`
-- **Database**: `cx_procurement`
-- **Schema**: 21 tables (11 main + 10 junction tables)
+- **DB2** - Hosted on IBM Cloud TechZone
+- **Host**: `b0aebb68-94fa-46ec-a1fc-1c999edb6187.c3n41cmd0nqnrk39u98g.databases.appdomain.cloud:31249`
+- **Database**: `bludb`
+- **Schema**: yfd48029
 - **Character Set**: utf8mb4 with utf8mb4_unicode_ci collation
-- **Migrations**: Incremental SQL scripts in `database/migrations/`
+- **DB**:  `database/init_db2.sql`
 
 ### Deployment
 - **WSGI Server**: Gunicorn with multi-worker configuration
@@ -435,18 +435,14 @@ GET    /htmx/agreements-table      # Load agreements table
 
 ```bash
 # Database Configuration (supports both naming conventions)
-DB_HOST=na4.services.cloud.techzone.ibm.com
-DB_PORT=24398
-DB_NAME=cx_procurement
-DB_USER=your-username
-DB_PASSWORD=your-password
+DB2_HOST=b0aebb68-94fa-46ec-a1fc-1c999edb6187.c3n41cmd0nqnrk39u98g.databases.appdomain.cloud
+DB2_PORT=31249
+DB2_DATABASE=bludb
+DB2_USER=yfd48029
+DB2_PASSWORD=SD8vF1A6i3ICcTMc
+DB2_PROTOCOL=TCPIP
+DB2_SECURITY=SSL
 
-# Alternative naming (also supported)
-MYSQL_HOSTNAME=na4.services.cloud.techzone.ibm.com
-MYSQL_PORT=24398
-MYSQL_DATABASE=cx_procurement
-MYSQL_USERNAME=your-username
-MYSQL_PASSWORD=your-password
 
 # Flask Configuration
 FLASK_ENV=production              # or 'development'
@@ -466,7 +462,6 @@ CORS_ORIGINS=*                    # or specific origins like 'https://yourdomain
 
 **IBM Cloud Account**: Required for Code Engine deployment  
 **IBM Container Registry**: `us.icr.io/cemex-namespace`  
-**Code Engine Project**: `cemex-procurement`
 
 ---
 
@@ -475,19 +470,8 @@ CORS_ORIGINS=*                    # or specific origins like 'https://yourdomain
 ### Podman Commands
 
 ```bash
-# Build image
-podman build -t cemex-procurement:latest .
-
-# Run locally
-podman run -d \
-  --name cemex-procurement \
-  -p 8080:8080 \
-  -e DB_HOST=na4.services.cloud.techzone.ibm.com \
-  -e DB_PORT=24398 \
-  -e DB_NAME=cx_procurement \
-  -e DB_USER=your-username \
-  -e DB_PASSWORD=your-password \
-  cemex-procurement:latest
+# Build local podman engine
+test-containers.sh
 
 # Test container
 ./test-dashboard-container.sh
@@ -505,17 +489,7 @@ podman stop cemex-procurement
 # Deploy using script
 ./deploy-code-engine.sh
 
-# Manual deployment
-ibmcloud ce application create \
-  --name cemex-procurement \
-  --image us.icr.io/cemex-namespace/cemex-procurement:latest \
-  --registry-secret icr-secret \
-  --env-from-secret db-credentials \
-  --port 8080 \
-  --min-scale 1 \
-  --max-scale 5 \
-  --cpu 0.5 \
-  --memory 1G
+
 ```
 
 ---
@@ -582,7 +556,8 @@ cemex-procurement-db/
 │   ├── CODE_ENGINE_DEPLOYMENT.md
 │   ├── QUICK_START_CODE_ENGINE.md
 │   └── PODMAN_IBM_CR_FIX.md
-├── Dockerfile                   # Container definition
+├── mcp # MCP Server for Watsonx Orchestrate                  
+├── Dockerfile                  # Container definition
 ├── .dockerignore               # Container exclusions
 ├── requirements.txt            # Python dependencies
 ├── run.py                      # Application entry point

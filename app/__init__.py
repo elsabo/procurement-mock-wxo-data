@@ -48,7 +48,8 @@ def create_app(config_name=None):
     from app.routes.purchase_requests import purchase_requests_bp
     from app.routes.vouchers import vouchers_bp
     from app.routes.agreements import agreements_bp
-    
+    from app.routes.dashboard_modals import dashboard_modals_bp
+
     # Register dashboard first (handles root route)
     app.register_blueprint(dashboard_bp)
     
@@ -64,6 +65,7 @@ def create_app(config_name=None):
     app.register_blueprint(purchase_requests_bp)
     app.register_blueprint(vouchers_bp)
     app.register_blueprint(agreements_bp)
+    app.register_blueprint(dashboard_modals_bp)
     
     # Health check endpoint
     @app.route('/health')

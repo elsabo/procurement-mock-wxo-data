@@ -1,3 +1,7 @@
+<div id="vendors-table-inner"
+     hx-get="/htmx/vendors-table"
+     hx-trigger="refreshTable from:body"
+     hx-swap="outerHTML">
 {% if vendors %}
 <table>
     <thead>
@@ -8,6 +12,7 @@
             <th>Email</th>
             <th>Phone</th>
             <th>Address</th>
+            <th></th>
         </tr>
     </thead>
     <tbody>
@@ -15,10 +20,16 @@
         <tr>
             <td>{{ vendor.vendor_id }}</td>
             <td><strong>{{ vendor.vendor_name }}</strong></td>
-            <td>{{ vendor.contact_name or 'N/A' }}</td>
-            <td>{{ vendor.contact_email or 'N/A' }}</td>
-            <td>{{ vendor.contact_phone or 'N/A' }}</td>
-            <td>{{ vendor.address or 'N/A' }}</td>
+            <td>{{ vendor.contact_name or '—' }}</td>
+            <td>{{ vendor.contact_email or '—' }}</td>
+            <td>{{ vendor.contact_phone or '—' }}</td>
+            <td>{{ vendor.address or '—' }}</td>
+            <td>
+                <button class="btn-view"
+                    hx-get="/htmx/vendors/{{ vendor.vendor_id }}/modal"
+                    hx-target="#modal-content"
+                    hx-swap="innerHTML">View</button>
+            </td>
         </tr>
         {% endfor %}
     </tbody>
@@ -32,3 +43,4 @@
     <p>Try adjusting your search</p>
 </div>
 {% endif %}
+</div>
