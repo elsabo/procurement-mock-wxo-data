@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { TableToolbarSearch, Dropdown, TextInput, Select, SelectItem, Tag } from '@carbon/react'
 import DataTablePage from '../components/DataTablePage'
 import EntityModal from '../components/EntityModal'
-import { useUsers, useUpdateUser, useDeleteUser } from '../api/users'
+import { useUsers, useCreateUser, useUpdateUser, useDeleteUser } from '../api/users'
 import { useLocations } from '../api/locations'
 import type { User } from '../api/types'
 
@@ -19,10 +19,12 @@ export default function UsersPage() {
   const [search, setSearch] = useState('')
   const [roleFilter, setRoleFilter] = useState<string | null>(null)
   const [selected, setSelected] = useState<User | null>(null)
+  const [isCreating, setIsCreating] = useState(false)
   const [form, setForm] = useState<Partial<User>>({})
 
   const { data, isLoading, error } = useUsers(roleFilter ? { role: roleFilter } : {})
   const { data: locations } = useLocations()
+  const createMutation = useCreateUser()
   const updateMutation = useUpdateUser()
   const deleteMutation = useDeleteUser()
 
@@ -37,19 +39,30 @@ export default function UsersPage() {
     setSelected(u)
     setForm(u)
   }
+  function openCreateModal() {
+    setIsCreating(true)
+    setForm({})
+  }
   function closeModal() {
     setSelected(null)
+    setIsCreating(false)
     setForm({})
   }
   function handleSave() {
-    if (!selected) return
-    updateMutation.mutate({ id: selected.user_id, data: form }, { onSuccess: closeModal })
+    if (isCreating) {
+      createMutation.mutate(form, { onSuccess: closeModal })
+    } else if (selected) {
+      updateMutation.mutate({ id: selected.user_id, data: form }, { onSuccess: closeModal })
+    }
   }
   function handleDelete() {
     if (!selected) return
     if (!confirm(`Delete user "${selected.name}"? This fails if they have subordinates.`)) return
     deleteMutation.mutate(selected.user_id, { onSuccess: closeModal })
   }
+
+  const isModalOpen = !!selected || isCreating
+  const canSave = !!form.name && !!form.role && !!form.location_id
 
   return (
     <>
@@ -61,6 +74,8 @@ export default function UsersPage() {
         isLoading={isLoading}
         error={error ? (error as Error).message : undefined}
         onRowClick={openModal}
+        onAddNew={openCreateModal}
+        addNewLabel="Add user"
         renderRow={(u) => ({
           name: (
             <>
@@ -93,20 +108,22 @@ export default function UsersPage() {
         }
       />
 
-      {selected && (
+      {isModalOpen && (
         <EntityModal
-          open={!!selected}
+          open={isModalOpen}
           onClose={closeModal}
-          title={selected.name}
+          title={isCreating ? 'New User' : (selected as User).name}
           label="User"
           onSave={handleSave}
-          saveLoading={updateMutation.isPending}
-          onDelete={handleDelete}
+          saveLoading={createMutation.isPending || updateMutation.isPending}
+          saveDisabled={isCreating && !canSave}
+          onDelete={isCreating ? undefined : handleDelete}
           deleteLoading={deleteMutation.isPending}
-          errorMessage={updateMutation.error ? (updateMutation.error as Error).message : null}
+          errorMessage={(createMutation.error as Error)?.message ?? (updateMutation.error as Error)?.message ?? null}
         >
           <TextInput id="u-name" labelText="Name" value={form.name ?? ''} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           <Select id="u-role" labelText="Role" value={form.role ?? ''} onChange={(e) => setForm({ ...form, role: e.target.value })}>
+            <SelectItem value="" text="— Select role —" />
             {ROLES.map((r) => (
               <SelectItem key={r} value={r} text={r} />
             ))}
@@ -118,6 +135,7 @@ export default function UsersPage() {
             value={form.location_id ?? ''}
             onChange={(e) => setForm({ ...form, location_id: Number(e.target.value) })}
           >
+            <SelectItem value="" text="— Select location —" />
             {locations?.map((l) => (
               <SelectItem key={l.location_id} value={l.location_id} text={l.name} />
             ))}
@@ -130,7 +148,7 @@ export default function UsersPage() {
           >
             <SelectItem value="" text="— None —" />
             {data
-              ?.filter((u) => u.user_id !== selected.user_id)
+              ?.filter((u) => u.user_id !== selected?.user_id)
               .map((u) => (
                 <SelectItem key={u.user_id} value={u.user_id} text={u.name} />
               ))}

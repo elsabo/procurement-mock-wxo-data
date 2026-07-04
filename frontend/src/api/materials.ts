@@ -9,6 +9,14 @@ export function useMaterials(filters: { vendor_id?: number } = {}) {
   })
 }
 
+export function useCreateMaterial() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (data: Partial<Material>) => api.post<Material>('/materials', data),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['materials'] }),
+  })
+}
+
 export function useUpdateMaterial() {
   const queryClient = useQueryClient()
   return useMutation({

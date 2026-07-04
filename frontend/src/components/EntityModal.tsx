@@ -32,7 +32,7 @@ export default function EntityModal({
   return (
     <ComposedModal open={open} onClose={onClose} size="lg">
       <ModalHeader label={label} title={title} />
-      <ModalBody hasForm>
+      <ModalBody hasForm hasScrollingContent>
         {errorMessage && (
           <InlineNotification kind="error" title="Something went wrong" subtitle={errorMessage} lowContrast style={{ marginBottom: '1rem' }} />
         )}

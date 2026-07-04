@@ -9,6 +9,15 @@ export function useVouchers(filters: { status?: string } = {}) {
   })
 }
 
+export function useCreateVoucher() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (data: { inventory_id: number; user_id: number; qr_code: string; issue_date: string; expiry_date: string }) =>
+      api.post<Voucher>('/vouchers', data),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['vouchers'] }),
+  })
+}
+
 export function useUpdateVoucher() {
   const queryClient = useQueryClient()
   return useMutation({

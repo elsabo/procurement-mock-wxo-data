@@ -3,7 +3,7 @@ import { TableToolbarSearch, TextInput, TextArea, Tag } from '@carbon/react'
 import DataTablePage from '../components/DataTablePage'
 import EntityModal from '../components/EntityModal'
 import RelationManager from '../components/RelationManager'
-import { useServices, useUpdateService, useDeleteService } from '../api/services'
+import { useServices, useCreateService, useUpdateService, useDeleteService } from '../api/services'
 import { useVendors } from '../api/vendors'
 import type { Service } from '../api/types'
 
@@ -15,11 +15,13 @@ const HEADERS = [
 export default function ServicesPage() {
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState<Service | null>(null)
+  const [isCreating, setIsCreating] = useState(false)
   const [form, setForm] = useState<Partial<Service>>({})
   const [addVendorId, setAddVendorId] = useState<number | null>(null)
 
   const { data, isLoading, error } = useServices()
   const { data: vendors } = useVendors()
+  const createMutation = useCreateService()
   const updateMutation = useUpdateService()
   const deleteMutation = useDeleteService()
 
@@ -37,19 +39,23 @@ export default function ServicesPage() {
     setForm(s)
     setAddVendorId(null)
   }
+  function openCreateModal() {
+    setIsCreating(true)
+    setForm({})
+    setAddVendorId(null)
+  }
   function closeModal() {
     setSelected(null)
+    setIsCreating(false)
     setForm({})
   }
   function handleSave() {
-    if (!selected) return
-    updateMutation.mutate(
-      {
-        id: selected.service_id,
-        data: { short_description: form.short_description, long_description: form.long_description },
-      },
-      { onSuccess: closeModal },
-    )
+    const data = { short_description: form.short_description, long_description: form.long_description }
+    if (isCreating) {
+      createMutation.mutate(data, { onSuccess: closeModal })
+    } else if (selected) {
+      updateMutation.mutate({ id: selected.service_id, data }, { onSuccess: closeModal })
+    }
   }
   function handleDelete() {
     if (!selected) return
@@ -84,6 +90,9 @@ export default function ServicesPage() {
     .filter((v) => !currentVendorIds().includes(v.vendor_id))
     .map((v) => ({ id: v.vendor_id, label: v.vendor_name }))
 
+  const isModalOpen = !!selected || isCreating
+  const canSave = !!form.short_description
+
   return (
     <>
       <DataTablePage
@@ -94,6 +103,8 @@ export default function ServicesPage() {
         isLoading={isLoading}
         error={error ? (error as Error).message : undefined}
         onRowClick={openModal}
+        onAddNew={openCreateModal}
+        addNewLabel="Add service"
         renderRow={(s) => ({
           description: (
             <>
@@ -123,17 +134,18 @@ export default function ServicesPage() {
         toolbar={<TableToolbarSearch persistent placeholder="Search services…" onChange={(_e, value) => setSearch(value ?? '')} />}
       />
 
-      {selected && (
+      {isModalOpen && (
         <EntityModal
-          open={!!selected}
+          open={isModalOpen}
           onClose={closeModal}
-          title={selected.short_description}
+          title={isCreating ? 'New Service' : (selected as Service).short_description}
           label="Service"
           onSave={handleSave}
-          saveLoading={updateMutation.isPending}
-          onDelete={handleDelete}
+          saveLoading={createMutation.isPending || updateMutation.isPending}
+          saveDisabled={isCreating && !canSave}
+          onDelete={isCreating ? undefined : handleDelete}
           deleteLoading={deleteMutation.isPending}
-          errorMessage={updateMutation.error ? (updateMutation.error as Error).message : null}
+          errorMessage={(createMutation.error as Error)?.message ?? (updateMutation.error as Error)?.message ?? null}
         >
           <TextInput
             id="svc-short"
@@ -148,17 +160,19 @@ export default function ServicesPage() {
             onChange={(e) => setForm({ ...form, long_description: e.target.value })}
           />
 
-          <RelationManager
-            title="Vendors"
-            items={linkedVendors.map((v) => ({ id: v.vendor_id, label: v.vendor_name }))}
-            onRemove={handleRemoveVendor}
-            removeLoading={updateMutation.isPending}
-            options={availableVendors}
-            selectedOptionId={addVendorId}
-            onSelectOption={setAddVendorId}
-            onAdd={handleAddVendor}
-            addLoading={updateMutation.isPending}
-          />
+          {!isCreating && (
+            <RelationManager
+              title="Vendors"
+              items={linkedVendors.map((v) => ({ id: v.vendor_id, label: v.vendor_name }))}
+              onRemove={handleRemoveVendor}
+              removeLoading={updateMutation.isPending}
+              options={availableVendors}
+              selectedOptionId={addVendorId}
+              onSelectOption={setAddVendorId}
+              onAdd={handleAddVendor}
+              addLoading={updateMutation.isPending}
+            />
+          )}
         </EntityModal>
       )}
     </>

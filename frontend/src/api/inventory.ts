@@ -9,6 +9,14 @@ export function useInventory(filters: { location_id?: number; material_id?: numb
   })
 }
 
+export function useCreateInventoryItem() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (data: Partial<InventoryItem>) => api.post<InventoryItem>('/inventory', data),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['inventory'] }),
+  })
+}
+
 export function useUpdateInventoryItem() {
   const queryClient = useQueryClient()
   return useMutation({

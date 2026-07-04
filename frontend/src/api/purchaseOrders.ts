@@ -9,6 +9,14 @@ export function usePurchaseOrders(filters: { status?: string; order_type?: strin
   })
 }
 
+export function useCreatePurchaseOrder() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (data: Partial<PurchaseOrder>) => api.post<PurchaseOrder>('/purchase-orders', data),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['purchase-orders'] }),
+  })
+}
+
 export function useUpdatePurchaseOrder() {
   const queryClient = useQueryClient()
   return useMutation({

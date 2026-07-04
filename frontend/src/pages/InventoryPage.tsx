@@ -3,7 +3,7 @@ import { TableToolbarSearch, Dropdown, TextInput, Select, SelectItem } from '@ca
 import DataTablePage from '../components/DataTablePage'
 import EntityModal from '../components/EntityModal'
 import StatusTag from '../components/StatusTag'
-import { useUpdateInventoryItem, useDeleteInventoryItem } from '../api/inventory'
+import { useCreateInventoryItem, useUpdateInventoryItem, useDeleteInventoryItem } from '../api/inventory'
 import { useMaterials } from '../api/materials'
 import { useLocations } from '../api/locations'
 import { api, toQuery } from '../api/client'
@@ -20,11 +20,13 @@ const HEADERS = [
 ]
 
 const STOCK_FILTERS = ['All Items', 'Low Stock Only']
+const NEW_INVENTORY_ITEM: Partial<InventoryItem> = { quantity: 0, reorder_point: 0 }
 
 export default function InventoryPage() {
   const [search, setSearch] = useState('')
   const [stockFilter, setStockFilter] = useState('All Items')
   const [selected, setSelected] = useState<InventoryItem | null>(null)
+  const [isCreating, setIsCreating] = useState(false)
   const [form, setForm] = useState<Partial<InventoryItem>>({})
 
   // `low_stock` has a Flask type=bool quirk: any non-empty string is truthy,
@@ -35,6 +37,7 @@ export default function InventoryPage() {
   })
   const { data: materials } = useMaterials()
   const { data: locations } = useLocations()
+  const createMutation = useCreateInventoryItem()
   const updateMutation = useUpdateInventoryItem()
   const deleteMutation = useDeleteInventoryItem()
 
@@ -51,19 +54,30 @@ export default function InventoryPage() {
     setSelected(item)
     setForm(item)
   }
+  function openCreateModal() {
+    setIsCreating(true)
+    setForm(NEW_INVENTORY_ITEM)
+  }
   function closeModal() {
     setSelected(null)
+    setIsCreating(false)
     setForm({})
   }
   function handleSave() {
-    if (!selected) return
-    updateMutation.mutate({ id: selected.inventory_id, data: form }, { onSuccess: closeModal })
+    if (isCreating) {
+      createMutation.mutate(form, { onSuccess: closeModal })
+    } else if (selected) {
+      updateMutation.mutate({ id: selected.inventory_id, data: form }, { onSuccess: closeModal })
+    }
   }
   function handleDelete() {
     if (!selected) return
     if (!confirm(`Delete this inventory record?`)) return
     deleteMutation.mutate(selected.inventory_id, { onSuccess: closeModal })
   }
+
+  const isModalOpen = !!selected || isCreating
+  const canSave = !!form.material_id && !!form.location_id
 
   return (
     <>
@@ -75,6 +89,8 @@ export default function InventoryPage() {
         isLoading={isLoading}
         error={error ? (error as Error).message : undefined}
         onRowClick={openModal}
+        onAddNew={openCreateModal}
+        addNewLabel="Add inventory item"
         renderRow={(item) => ({
           material: (
             <>
@@ -104,17 +120,18 @@ export default function InventoryPage() {
         }
       />
 
-      {selected && (
+      {isModalOpen && (
         <EntityModal
-          open={!!selected}
+          open={isModalOpen}
           onClose={closeModal}
-          title={`${selected.material_code} @ ${selected.location_name}`}
+          title={isCreating ? 'New Inventory Item' : `${(selected as InventoryItem).material_code} @ ${(selected as InventoryItem).location_name}`}
           label="Inventory"
           onSave={handleSave}
-          saveLoading={updateMutation.isPending}
-          onDelete={handleDelete}
+          saveLoading={createMutation.isPending || updateMutation.isPending}
+          saveDisabled={isCreating && !canSave}
+          onDelete={isCreating ? undefined : handleDelete}
           deleteLoading={deleteMutation.isPending}
-          errorMessage={updateMutation.error ? (updateMutation.error as Error).message : null}
+          errorMessage={(createMutation.error as Error)?.message ?? (updateMutation.error as Error)?.message ?? null}
         >
           <Select
             id="inv-material"
@@ -122,6 +139,7 @@ export default function InventoryPage() {
             value={form.material_id ?? ''}
             onChange={(e) => setForm({ ...form, material_id: Number(e.target.value) })}
           >
+            <SelectItem value="" text="— Select material —" />
             {materials?.map((m) => (
               <SelectItem key={m.material_id} value={m.material_id} text={`${m.internal_code} — ${m.short_description}`} />
             ))}
@@ -132,6 +150,7 @@ export default function InventoryPage() {
             value={form.location_id ?? ''}
             onChange={(e) => setForm({ ...form, location_id: Number(e.target.value) })}
           >
+            <SelectItem value="" text="— Select location —" />
             {locations?.map((l) => (
               <SelectItem key={l.location_id} value={l.location_id} text={l.name} />
             ))}

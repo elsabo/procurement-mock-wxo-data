@@ -9,6 +9,14 @@ export function useUsers(filters: { role?: string; search?: string } = {}) {
   })
 }
 
+export function useCreateUser() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (data: Partial<User>) => api.post<User>('/users', data),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['users'] }),
+  })
+}
+
 export function useUpdateUser() {
   const queryClient = useQueryClient()
   return useMutation({

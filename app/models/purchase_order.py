@@ -93,7 +93,7 @@ class PurchaseOrder(db.Model):
             if self.location:
                 data['location_name'] = self.location.name
             
-            if self.order_type == 'Material' and self.materials:
+            if self.order_type == 'Material':
                 data['items'] = [
                     {
                         'material_id': m.material_id,
@@ -103,8 +103,8 @@ class PurchaseOrder(db.Model):
                         'unit_cost': float(m.unit_cost)
                     }
                     for m in self.materials
-                ]
-            elif self.order_type == 'Service' and self.services:
+                ] if self.materials else []
+            elif self.order_type == 'Service':
                 data['items'] = [
                     {
                         'service_id': s.service_id,
@@ -112,7 +112,7 @@ class PurchaseOrder(db.Model):
                         'cost': float(s.cost)
                     }
                     for s in self.services
-                ]
+                ] if self.services else []
         
         return data
     

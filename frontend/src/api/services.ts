@@ -9,6 +9,14 @@ export function useServices(filters: { vendor_id?: number } = {}) {
   })
 }
 
+export function useCreateService() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (data: Partial<Service>) => api.post<Service>('/services', data),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['services'] }),
+  })
+}
+
 export function useUpdateService() {
   const queryClient = useQueryClient()
   return useMutation({

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { TableToolbarSearch, Dropdown, TextInput, Select, SelectItem, Tag } from '@carbon/react'
 import DataTablePage from '../components/DataTablePage'
 import EntityModal from '../components/EntityModal'
-import { useLocations, useUpdateLocation, useDeleteLocation } from '../api/locations'
+import { useLocations, useCreateLocation, useUpdateLocation, useDeleteLocation } from '../api/locations'
 import type { Location } from '../api/types'
 
 const HEADERS = [
@@ -15,13 +15,17 @@ const HEADERS = [
 
 const LOCATION_TYPES = ['Plant', 'Office', 'Warehouse', 'Distribution Center']
 
+const NEW_LOCATION: Partial<Location> = { location_type: 'Plant', country: 'Mexico' }
+
 export default function LocationsPage() {
   const [search, setSearch] = useState('')
   const [typeFilter, setTypeFilter] = useState<string | null>(null)
   const [selected, setSelected] = useState<Location | null>(null)
+  const [isCreating, setIsCreating] = useState(false)
   const [form, setForm] = useState<Partial<Location>>({})
 
   const { data, isLoading, error } = useLocations(typeFilter ? { location_type: typeFilter } : {})
+  const createMutation = useCreateLocation()
   const updateMutation = useUpdateLocation()
   const deleteMutation = useDeleteLocation()
 
@@ -42,17 +46,23 @@ export default function LocationsPage() {
     setForm(loc)
   }
 
+  function openCreateModal() {
+    setIsCreating(true)
+    setForm(NEW_LOCATION)
+  }
+
   function closeModal() {
     setSelected(null)
+    setIsCreating(false)
     setForm({})
   }
 
   function handleSave() {
-    if (!selected) return
-    updateMutation.mutate(
-      { id: selected.location_id, data: form },
-      { onSuccess: closeModal },
-    )
+    if (isCreating) {
+      createMutation.mutate(form, { onSuccess: closeModal })
+    } else if (selected) {
+      updateMutation.mutate({ id: selected.location_id, data: form }, { onSuccess: closeModal })
+    }
   }
 
   function handleDelete() {
@@ -60,6 +70,9 @@ export default function LocationsPage() {
     if (!confirm(`Delete location "${selected.name}"?`)) return
     deleteMutation.mutate(selected.location_id, { onSuccess: closeModal })
   }
+
+  const isModalOpen = !!selected || isCreating
+  const canSave = !!form.name && !!form.address && !!form.location_type
 
   return (
     <>
@@ -71,6 +84,8 @@ export default function LocationsPage() {
         isLoading={isLoading}
         error={error ? (error as Error).message : undefined}
         onRowClick={openModal}
+        onAddNew={openCreateModal}
+        addNewLabel="Add location"
         renderRow={(loc) => ({
           name: <strong>{loc.name}</strong>,
           type: <Tag type="blue">{loc.location_type}</Tag>,
@@ -94,17 +109,20 @@ export default function LocationsPage() {
         }
       />
 
-      {selected && (
+      {isModalOpen && (
         <EntityModal
-          open={!!selected}
+          open={isModalOpen}
           onClose={closeModal}
-          title={selected.name}
+          title={isCreating ? 'New Location' : (selected as Location).name}
           label="Location"
           onSave={handleSave}
-          saveLoading={updateMutation.isPending}
-          onDelete={handleDelete}
+          saveLoading={createMutation.isPending || updateMutation.isPending}
+          saveDisabled={isCreating && !canSave}
+          onDelete={isCreating ? undefined : handleDelete}
           deleteLoading={deleteMutation.isPending}
-          errorMessage={updateMutation.error ? (updateMutation.error as Error).message : null}
+          errorMessage={
+            (createMutation.error as Error)?.message ?? (updateMutation.error as Error)?.message ?? null
+          }
         >
           <TextInput
             id="loc-name"

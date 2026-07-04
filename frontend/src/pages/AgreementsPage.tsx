@@ -6,6 +6,7 @@ import RelationManager from '../components/RelationManager'
 import StatusTag from '../components/StatusTag'
 import {
   useAgreements,
+  useCreateAgreement,
   useUpdateAgreement,
   useDeleteAgreement,
   useAddAgreementMaterial,
@@ -13,6 +14,7 @@ import {
   useAddAgreementService,
   useRemoveAgreementService,
 } from '../api/agreements'
+import { useLocations } from '../api/locations'
 import { useMaterials } from '../api/materials'
 import { useServices } from '../api/services'
 import type { Agreement } from '../api/types'
@@ -27,18 +29,22 @@ const HEADERS = [
 
 const STATUSES = ['Active', 'Expired', 'Cancelled']
 const STATUS_COLORS = { Active: 'green', Expired: 'red', Cancelled: 'gray' } as const
+const NEW_AGREEMENT: Partial<Agreement> = { status: 'Active', start_date: new Date().toISOString().slice(0, 10) }
 
 export default function AgreementsPage() {
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<string | null>(null)
   const [selected, setSelected] = useState<Agreement | null>(null)
+  const [isCreating, setIsCreating] = useState(false)
   const [form, setForm] = useState<Partial<Agreement>>({})
   const [addMaterialId, setAddMaterialId] = useState<number | null>(null)
   const [addServiceId, setAddServiceId] = useState<number | null>(null)
 
   const { data, isLoading, error } = useAgreements(statusFilter ? { status: statusFilter } : {})
+  const { data: locations } = useLocations()
   const { data: materials } = useMaterials()
   const { data: services } = useServices()
+  const createMutation = useCreateAgreement()
   const updateMutation = useUpdateAgreement()
   const deleteMutation = useDeleteAgreement()
   const addMaterialMutation = useAddAgreementMaterial()
@@ -59,16 +65,24 @@ export default function AgreementsPage() {
     setAddMaterialId(null)
     setAddServiceId(null)
   }
+  function openCreateModal() {
+    setIsCreating(true)
+    setForm(NEW_AGREEMENT)
+  }
   function closeModal() {
     setSelected(null)
+    setIsCreating(false)
     setForm({})
   }
   function handleSave() {
-    if (!selected) return
-    updateMutation.mutate(
-      { id: selected.agreement_id, data: { agreement_name: form.agreement_name, end_date: form.end_date ?? null, status: form.status } },
-      { onSuccess: closeModal },
-    )
+    if (isCreating) {
+      createMutation.mutate(form, { onSuccess: closeModal })
+    } else if (selected) {
+      updateMutation.mutate(
+        { id: selected.agreement_id, data: { agreement_name: form.agreement_name, end_date: form.end_date ?? null, status: form.status } },
+        { onSuccess: closeModal },
+      )
+    }
   }
   function handleDelete() {
     if (!selected) return
@@ -111,6 +125,9 @@ export default function AgreementsPage() {
     .filter((s) => !serviceIds.includes(s.service_id))
     .map((s) => ({ id: s.service_id, label: s.short_description }))
 
+  const isModalOpen = !!selected || isCreating
+  const canSave = !!form.agreement_name && !!form.location_id && !!form.start_date
+
   return (
     <>
       <DataTablePage
@@ -121,6 +138,8 @@ export default function AgreementsPage() {
         isLoading={isLoading}
         error={error ? (error as Error).message : undefined}
         onRowClick={openModal}
+        onAddNew={openCreateModal}
+        addNewLabel="Add agreement"
         renderRow={(a) => ({
           name: <strong>{a.agreement_name}</strong>,
           location: a.location_name ?? '—',
@@ -148,17 +167,18 @@ export default function AgreementsPage() {
         }
       />
 
-      {selected && (
+      {isModalOpen && (
         <EntityModal
-          open={!!selected}
+          open={isModalOpen}
           onClose={closeModal}
-          title={selected.agreement_name}
+          title={isCreating ? 'New Agreement' : (selected as Agreement).agreement_name}
           label="Agreement"
           onSave={handleSave}
-          saveLoading={updateMutation.isPending}
-          onDelete={handleDelete}
+          saveLoading={createMutation.isPending || updateMutation.isPending}
+          saveDisabled={isCreating && !canSave}
+          onDelete={isCreating ? undefined : handleDelete}
           deleteLoading={deleteMutation.isPending}
-          errorMessage={updateMutation.error ? (updateMutation.error as Error).message : null}
+          errorMessage={(createMutation.error as Error)?.message ?? (updateMutation.error as Error)?.message ?? null}
         >
           <TextInput
             id="agr-name"
@@ -171,8 +191,33 @@ export default function AgreementsPage() {
               <SelectItem key={s} value={s} text={s} />
             ))}
           </Select>
-          <TextInput id="agr-location" labelText="Location" value={selected.location_name ?? '—'} readOnly />
-          <TextInput id="agr-start" labelText="Start date" value={selected.start_date} readOnly />
+          {isCreating ? (
+            <>
+              <Select
+                id="agr-location-new"
+                labelText="Location"
+                value={form.location_id ?? ''}
+                onChange={(e) => setForm({ ...form, location_id: Number(e.target.value) })}
+              >
+                <SelectItem value="" text="— Select location —" />
+                {locations?.map((l) => (
+                  <SelectItem key={l.location_id} value={l.location_id} text={l.name} />
+                ))}
+              </Select>
+              <TextInput
+                id="agr-start-new"
+                labelText="Start date"
+                type="date"
+                value={form.start_date ?? ''}
+                onChange={(e) => setForm({ ...form, start_date: e.target.value })}
+              />
+            </>
+          ) : (
+            <>
+              <TextInput id="agr-location" labelText="Location" value={selected?.location_name ?? '—'} readOnly />
+              <TextInput id="agr-start" labelText="Start date" value={selected?.start_date ?? ''} readOnly />
+            </>
+          )}
           <TextInput
             id="agr-end"
             labelText="End date"
@@ -181,28 +226,32 @@ export default function AgreementsPage() {
             onChange={(e) => setForm({ ...form, end_date: e.target.value })}
           />
 
-          <RelationManager
-            title="Materials"
-            items={linkedMaterials.map((m) => ({ id: m.material_id, label: `${m.internal_code} — ${m.short_description}` }))}
-            onRemove={handleRemoveMaterial}
-            removeLoading={removeMaterialMutation.isPending}
-            options={availableMaterials}
-            selectedOptionId={addMaterialId}
-            onSelectOption={setAddMaterialId}
-            onAdd={handleAddMaterial}
-            addLoading={addMaterialMutation.isPending}
-          />
-          <RelationManager
-            title="Services"
-            items={linkedServices.map((s) => ({ id: s.service_id, label: s.short_description }))}
-            onRemove={handleRemoveService}
-            removeLoading={removeServiceMutation.isPending}
-            options={availableServices}
-            selectedOptionId={addServiceId}
-            onSelectOption={setAddServiceId}
-            onAdd={handleAddService}
-            addLoading={addServiceMutation.isPending}
-          />
+          {!isCreating && (
+            <>
+              <RelationManager
+                title="Materials"
+                items={linkedMaterials.map((m) => ({ id: m.material_id, label: `${m.internal_code} — ${m.short_description}` }))}
+                onRemove={handleRemoveMaterial}
+                removeLoading={removeMaterialMutation.isPending}
+                options={availableMaterials}
+                selectedOptionId={addMaterialId}
+                onSelectOption={setAddMaterialId}
+                onAdd={handleAddMaterial}
+                addLoading={addMaterialMutation.isPending}
+              />
+              <RelationManager
+                title="Services"
+                items={linkedServices.map((s) => ({ id: s.service_id, label: s.short_description }))}
+                onRemove={handleRemoveService}
+                removeLoading={removeServiceMutation.isPending}
+                options={availableServices}
+                selectedOptionId={addServiceId}
+                onSelectOption={setAddServiceId}
+                onAdd={handleAddService}
+                addLoading={addServiceMutation.isPending}
+              />
+            </>
+          )}
         </EntityModal>
       )}
     </>

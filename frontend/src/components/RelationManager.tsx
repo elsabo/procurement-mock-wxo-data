@@ -80,11 +80,12 @@ export default function RelationManager({
         </ul>
       )}
       <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-end', flexWrap: 'wrap' }}>
-        <div style={{ minWidth: '220px' }}>
+        <div style={{ flex: '1 1 340px', minWidth: '260px' }}>
           <Dropdown
             id={`${title}-add-select`}
             titleText=""
             label="Select to add…"
+            direction="top"
             items={options}
             itemToString={(item) => (item ? item.label : '')}
             selectedItem={options.find((o) => o.id === selectedOptionId) ?? null}

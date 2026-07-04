@@ -128,22 +128,21 @@ class PurchaseRequest(db.Model):
                 data['approved_by_name'] = self.approved_by.name
             
             # Include vendor quotes
-            if self.vendors:
-                data['vendors'] = [
-                    {
-                        'vendor_id': v.vendor_id,
-                        'vendor_name': v.vendor.vendor_name if v.vendor else None,
-                        'quote_status': v.quote_status,
-                        'quoted_amount': float(v.quoted_amount) if v.quoted_amount else None,
-                        'quote_date': v.quote_date.isoformat() if v.quote_date else None,
-                        'quote_notes': v.quote_notes
-                    }
-                    for v in self.vendors
-                ]
-                data['vendors_count'] = len(self.vendors)
-            
-            # Include materials if Material type
-            if self.request_type == 'Material' and self.materials:
+            data['vendors'] = [
+                {
+                    'vendor_id': v.vendor_id,
+                    'vendor_name': v.vendor.vendor_name if v.vendor else None,
+                    'quote_status': v.quote_status,
+                    'quoted_amount': float(v.quoted_amount) if v.quoted_amount else None,
+                    'quote_date': v.quote_date.isoformat() if v.quote_date else None,
+                    'quote_notes': v.quote_notes
+                }
+                for v in self.vendors
+            ] if self.vendors else []
+            data['vendors_count'] = len(self.vendors) if self.vendors else 0
+
+            # Include materials if Material type, services if Service type
+            if self.request_type == 'Material':
                 data['items'] = [
                     {
                         'material_id': m.material_id,
@@ -153,9 +152,8 @@ class PurchaseRequest(db.Model):
                         'estimated_unit_cost': float(m.estimated_unit_cost) if m.estimated_unit_cost else None
                     }
                     for m in self.materials
-                ]
-            # Include services if Service type
-            elif self.request_type == 'Service' and self.services:
+                ] if self.materials else []
+            elif self.request_type == 'Service':
                 data['items'] = [
                     {
                         'service_id': s.service_id,
@@ -163,7 +161,7 @@ class PurchaseRequest(db.Model):
                         'estimated_cost': float(s.estimated_cost) if s.estimated_cost else None
                     }
                     for s in self.services
-                ]
+                ] if self.services else []
         
         return data
     

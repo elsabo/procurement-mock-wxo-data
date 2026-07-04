@@ -6,6 +6,7 @@ import RelationManager from '../components/RelationManager'
 import StatusTag from '../components/StatusTag'
 import {
   usePurchaseOrders,
+  useCreatePurchaseOrder,
   useUpdatePurchaseOrder,
   useDeletePurchaseOrder,
   useAddPurchaseOrderMaterial,
@@ -16,6 +17,7 @@ import {
 import { useLocations } from '../api/locations'
 import { useMaterials } from '../api/materials'
 import { useServices } from '../api/services'
+import { useUsers } from '../api/users'
 import type { PurchaseOrder, PurchaseOrderMaterialLine, PurchaseOrderServiceLine } from '../api/types'
 
 const HEADERS = [
@@ -29,6 +31,12 @@ const HEADERS = [
 
 const STATUSES = ['Pending', 'Approved', 'Fulfilled', 'Cancelled']
 const STATUS_COLORS = { Fulfilled: 'green', Approved: 'blue', Pending: 'purple' } as const
+const NEW_ORDER: Partial<PurchaseOrder> = {
+  order_type: 'Material',
+  status: 'Pending',
+  request_date: new Date().toISOString().slice(0, 10),
+  total_cost: 0,
+}
 
 function isMaterialLine(item: PurchaseOrderMaterialLine | PurchaseOrderServiceLine): item is PurchaseOrderMaterialLine {
   return 'material_id' in item
@@ -38,6 +46,7 @@ export default function PurchaseOrdersPage() {
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<string | null>(null)
   const [selected, setSelected] = useState<PurchaseOrder | null>(null)
+  const [isCreating, setIsCreating] = useState(false)
   const [form, setForm] = useState<Partial<PurchaseOrder>>({})
   const [addMaterialId, setAddMaterialId] = useState<number | null>(null)
   const [addQty, setAddQty] = useState(1)
@@ -49,6 +58,8 @@ export default function PurchaseOrdersPage() {
   const { data: locations } = useLocations()
   const { data: materials } = useMaterials()
   const { data: services } = useServices()
+  const { data: users } = useUsers()
+  const createMutation = useCreatePurchaseOrder()
   const updateMutation = useUpdatePurchaseOrder()
   const deleteMutation = useDeletePurchaseOrder()
   const addMaterialMutation = useAddPurchaseOrderMaterial()
@@ -69,19 +80,27 @@ export default function PurchaseOrdersPage() {
     setAddMaterialId(null)
     setAddServiceId(null)
   }
+  function openCreateModal() {
+    setIsCreating(true)
+    setForm(NEW_ORDER)
+  }
   function closeModal() {
     setSelected(null)
+    setIsCreating(false)
     setForm({})
   }
   function handleSave() {
-    if (!selected) return
-    updateMutation.mutate(
-      {
-        id: selected.purchase_order_id,
-        data: { status: form.status, location_id: form.location_id, total_cost: form.total_cost, fulfillment_date: form.fulfillment_date ?? null },
-      },
-      { onSuccess: closeModal },
-    )
+    if (isCreating) {
+      createMutation.mutate(form, { onSuccess: closeModal })
+    } else if (selected) {
+      updateMutation.mutate(
+        {
+          id: selected.purchase_order_id,
+          data: { status: form.status, location_id: form.location_id, total_cost: form.total_cost, fulfillment_date: form.fulfillment_date ?? null },
+        },
+        { onSuccess: closeModal },
+      )
+    }
   }
   function handleDelete() {
     if (!selected) return
@@ -121,6 +140,10 @@ export default function PurchaseOrdersPage() {
     .filter((s) => !serviceItems.some((si) => si.service_id === s.service_id))
     .map((s) => ({ id: s.service_id, label: s.short_description }))
 
+  const isModalOpen = !!selected || isCreating
+  const orderType = isCreating ? form.order_type : selected?.order_type
+  const canSave = !!form.requestor_id && !!form.location_id && !!form.order_type && form.total_cost !== undefined
+
   return (
     <>
       <DataTablePage
@@ -131,6 +154,8 @@ export default function PurchaseOrdersPage() {
         isLoading={isLoading}
         error={error ? (error as Error).message : undefined}
         onRowClick={openModal}
+        onAddNew={openCreateModal}
+        addNewLabel="Add purchase order"
         renderRow={(o) => ({
           type: <Tag type="cool-gray">{o.order_type}</Tag>,
           requestor: o.requestor_name ?? '—',
@@ -155,21 +180,51 @@ export default function PurchaseOrdersPage() {
         }
       />
 
-      {selected && (
+      {isModalOpen && (
         <EntityModal
-          open={!!selected}
+          open={isModalOpen}
           onClose={closeModal}
-          title={`Purchase Order #${selected.purchase_order_id}`}
-          label={selected.order_type}
+          title={isCreating ? 'New Purchase Order' : `Purchase Order #${(selected as PurchaseOrder).purchase_order_id}`}
+          label={orderType}
           onSave={handleSave}
-          saveLoading={updateMutation.isPending}
-          onDelete={handleDelete}
+          saveLoading={createMutation.isPending || updateMutation.isPending}
+          saveDisabled={isCreating && !canSave}
+          onDelete={isCreating ? undefined : handleDelete}
           deleteLoading={deleteMutation.isPending}
-          errorMessage={updateMutation.error ? (updateMutation.error as Error).message : null}
+          errorMessage={(createMutation.error as Error)?.message ?? (updateMutation.error as Error)?.message ?? null}
         >
-          <TextInput id="po-type" labelText="Order type" value={selected.order_type} readOnly />
-          <TextInput id="po-requestor" labelText="Requestor" value={selected.requestor_name ?? '—'} readOnly />
-          <TextInput id="po-request-date" labelText="Request date" value={selected.request_date} readOnly />
+          {isCreating ? (
+            <>
+              <Select id="po-type-new" labelText="Order type" value={form.order_type ?? ''} onChange={(e) => setForm({ ...form, order_type: e.target.value as 'Material' | 'Service' })}>
+                <SelectItem value="Material" text="Material" />
+                <SelectItem value="Service" text="Service" />
+              </Select>
+              <Select
+                id="po-requestor-new"
+                labelText="Requestor"
+                value={form.requestor_id ?? ''}
+                onChange={(e) => setForm({ ...form, requestor_id: Number(e.target.value) })}
+              >
+                <SelectItem value="" text="— Select requestor —" />
+                {users?.map((u) => (
+                  <SelectItem key={u.user_id} value={u.user_id} text={u.name} />
+                ))}
+              </Select>
+              <TextInput
+                id="po-request-date-new"
+                labelText="Request date"
+                type="date"
+                value={form.request_date ?? ''}
+                onChange={(e) => setForm({ ...form, request_date: e.target.value })}
+              />
+            </>
+          ) : (
+            <>
+              <TextInput id="po-type" labelText="Order type" value={selected?.order_type ?? ''} readOnly />
+              <TextInput id="po-requestor" labelText="Requestor" value={selected?.requestor_name ?? '—'} readOnly />
+              <TextInput id="po-request-date" labelText="Request date" value={selected?.request_date ?? ''} readOnly />
+            </>
+          )}
           <Select id="po-status" labelText="Status" value={form.status ?? ''} onChange={(e) => setForm({ ...form, status: e.target.value })}>
             {STATUSES.map((s) => (
               <SelectItem key={s} value={s} text={s} />
@@ -181,6 +236,7 @@ export default function PurchaseOrdersPage() {
             value={form.location_id ?? ''}
             onChange={(e) => setForm({ ...form, location_id: Number(e.target.value) })}
           >
+            <SelectItem value="" text="— Select location —" />
             {locations?.map((l) => (
               <SelectItem key={l.location_id} value={l.location_id} text={l.name} />
             ))}
@@ -199,7 +255,7 @@ export default function PurchaseOrdersPage() {
             onChange={(e) => setForm({ ...form, fulfillment_date: e.target.value })}
           />
 
-          {selected.order_type === 'Material' ? (
+          {!isCreating && orderType === 'Material' && (
             <RelationManager
               title="Materials"
               items={materialItems.map((m) => ({
@@ -213,21 +269,26 @@ export default function PurchaseOrdersPage() {
               onSelectOption={setAddMaterialId}
               extraFields={
                 <>
-                  <NumberInput id="po-add-qty" label="Qty" min={0.01} step={0.01} value={addQty} onChange={(_e, { value }) => setAddQty(Number(value))} />
-                  <NumberInput
-                    id="po-add-unit-cost"
-                    label="$/unit"
-                    min={0}
-                    step={0.01}
-                    value={addUnitCost}
-                    onChange={(_e, { value }) => setAddUnitCost(Number(value))}
-                  />
+                  <div style={{ width: '100px' }}>
+                    <NumberInput id="po-add-qty" label="Qty" min={0.01} step={0.01} value={addQty} onChange={(_e, { value }) => setAddQty(Number(value))} />
+                  </div>
+                  <div style={{ width: '110px' }}>
+                    <NumberInput
+                      id="po-add-unit-cost"
+                      label="$/unit"
+                      min={0}
+                      step={0.01}
+                      value={addUnitCost}
+                      onChange={(_e, { value }) => setAddUnitCost(Number(value))}
+                    />
+                  </div>
                 </>
               }
               onAdd={handleAddMaterial}
               addLoading={addMaterialMutation.isPending}
             />
-          ) : (
+          )}
+          {!isCreating && orderType === 'Service' && (
             <RelationManager
               title="Services"
               items={serviceItems.map((s) => ({ id: s.service_id, label: `${s.service_name} ($${s.cost})` }))}
@@ -237,7 +298,9 @@ export default function PurchaseOrdersPage() {
               selectedOptionId={addServiceId}
               onSelectOption={setAddServiceId}
               extraFields={
-                <NumberInput id="po-add-cost" label="Cost" min={0} step={0.01} value={addCost} onChange={(_e, { value }) => setAddCost(Number(value))} />
+                <div style={{ width: '110px' }}>
+                  <NumberInput id="po-add-cost" label="Cost" min={0} step={0.01} value={addCost} onChange={(_e, { value }) => setAddCost(Number(value))} />
+                </div>
               }
               onAdd={handleAddService}
               addLoading={addServiceMutation.isPending}

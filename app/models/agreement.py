@@ -71,11 +71,8 @@ class Agreement(db.Model):
             if self.location:
                 data['location_name'] = self.location.name
             
-            if self.agreement_materials:
-                data['materials'] = [am.material_id for am in self.agreement_materials]
-            
-            if self.agreement_services:
-                data['services'] = [as_.service_id for as_ in self.agreement_services]
+            data['materials'] = [am.material_id for am in self.agreement_materials] if self.agreement_materials else []
+            data['services'] = [as_.service_id for as_ in self.agreement_services] if self.agreement_services else []
         
         return data
     

@@ -9,6 +9,14 @@ export function useAgreements(filters: { status?: string } = {}) {
   })
 }
 
+export function useCreateAgreement() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (data: Partial<Agreement>) => api.post<Agreement>('/agreements', data),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['agreements'] }),
+  })
+}
+
 export function useUpdateAgreement() {
   const queryClient = useQueryClient()
   return useMutation({

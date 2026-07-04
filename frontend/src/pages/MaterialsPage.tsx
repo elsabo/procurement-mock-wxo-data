@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { TableToolbarSearch, TextInput, TextArea, Select, SelectItem, Tag } from '@carbon/react'
 import DataTablePage from '../components/DataTablePage'
 import EntityModal from '../components/EntityModal'
-import { useMaterials, useUpdateMaterial, useDeleteMaterial } from '../api/materials'
+import { useMaterials, useCreateMaterial, useUpdateMaterial, useDeleteMaterial } from '../api/materials'
 import { useVendors } from '../api/vendors'
 import type { Material } from '../api/types'
 
@@ -13,13 +13,17 @@ const HEADERS = [
   { key: 'vendor', header: 'Vendor' },
 ]
 
+const NEW_MATERIAL: Partial<Material> = { unit_of_measure: 'EA' }
+
 export default function MaterialsPage() {
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState<Material | null>(null)
+  const [isCreating, setIsCreating] = useState(false)
   const [form, setForm] = useState<Partial<Material>>({})
 
   const { data, isLoading, error } = useMaterials()
   const { data: vendors } = useVendors()
+  const createMutation = useCreateMaterial()
   const updateMutation = useUpdateMaterial()
   const deleteMutation = useDeleteMaterial()
 
@@ -34,19 +38,30 @@ export default function MaterialsPage() {
     setSelected(m)
     setForm(m)
   }
+  function openCreateModal() {
+    setIsCreating(true)
+    setForm(NEW_MATERIAL)
+  }
   function closeModal() {
     setSelected(null)
+    setIsCreating(false)
     setForm({})
   }
   function handleSave() {
-    if (!selected) return
-    updateMutation.mutate({ id: selected.material_id, data: form }, { onSuccess: closeModal })
+    if (isCreating) {
+      createMutation.mutate(form, { onSuccess: closeModal })
+    } else if (selected) {
+      updateMutation.mutate({ id: selected.material_id, data: form }, { onSuccess: closeModal })
+    }
   }
   function handleDelete() {
     if (!selected) return
     if (!confirm(`Delete material "${selected.internal_code}"?`)) return
     deleteMutation.mutate(selected.material_id, { onSuccess: closeModal })
   }
+
+  const isModalOpen = !!selected || isCreating
+  const canSave = !!form.internal_code && !!form.short_description && !!form.unit_of_measure && !!form.vendor_id
 
   return (
     <>
@@ -58,6 +73,8 @@ export default function MaterialsPage() {
         isLoading={isLoading}
         error={error ? (error as Error).message : undefined}
         onRowClick={openModal}
+        onAddNew={openCreateModal}
+        addNewLabel="Add material"
         renderRow={(m) => ({
           code: <strong>{m.internal_code}</strong>,
           description: (
@@ -80,17 +97,18 @@ export default function MaterialsPage() {
         toolbar={<TableToolbarSearch persistent placeholder="Search materials…" onChange={(_e, value) => setSearch(value ?? '')} />}
       />
 
-      {selected && (
+      {isModalOpen && (
         <EntityModal
-          open={!!selected}
+          open={isModalOpen}
           onClose={closeModal}
-          title={selected.internal_code}
+          title={isCreating ? 'New Material' : (selected as Material).internal_code}
           label="Material"
           onSave={handleSave}
-          saveLoading={updateMutation.isPending}
-          onDelete={handleDelete}
+          saveLoading={createMutation.isPending || updateMutation.isPending}
+          saveDisabled={isCreating && !canSave}
+          onDelete={isCreating ? undefined : handleDelete}
           deleteLoading={deleteMutation.isPending}
-          errorMessage={updateMutation.error ? (updateMutation.error as Error).message : null}
+          errorMessage={(createMutation.error as Error)?.message ?? (updateMutation.error as Error)?.message ?? null}
         >
           <TextInput
             id="mat-code"

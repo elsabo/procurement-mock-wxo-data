@@ -22,9 +22,11 @@ import RelationManager from '../components/RelationManager'
 import StatusTag from '../components/StatusTag'
 import {
   usePurchaseRequests,
+  useCreatePurchaseRequest,
   useUpdatePurchaseRequest,
   useDeletePurchaseRequest,
   useAddPurchaseRequestVendor,
+  useUpdatePurchaseRequestVendorQuote,
   useRemovePurchaseRequestVendor,
   useAddPurchaseRequestMaterial,
   useRemovePurchaseRequestMaterial,
@@ -51,12 +53,18 @@ const HEADERS = [
 
 const STATUSES = ['Draft', 'Pending Quotes', 'Quotes Received', 'Approved', 'Rejected', 'Converted']
 const STATUS_COLORS = { Approved: 'green', Converted: 'blue', Draft: 'purple', Rejected: 'red' } as const
-const QUOTE_STATUS_COLORS = { Selected: 'green', Quoted: 'blue', Declined: 'red', Pending: 'purple' } as const
+const NEW_REQUEST: Partial<PurchaseRequest> = {
+  request_type: 'Material',
+  status: 'Draft',
+  request_date: new Date().toISOString().slice(0, 10),
+  total_estimated_cost: 0,
+}
 
 export default function PurchaseRequestsPage() {
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<string | null>(null)
   const [selected, setSelected] = useState<PurchaseRequest | null>(null)
+  const [isCreating, setIsCreating] = useState(false)
   const [form, setForm] = useState<Partial<PurchaseRequest>>({})
   const [addVendorId, setAddVendorId] = useState<number | null>(null)
   const [addMaterialId, setAddMaterialId] = useState<number | null>(null)
@@ -65,6 +73,8 @@ export default function PurchaseRequestsPage() {
   const [addServiceId, setAddServiceId] = useState<number | null>(null)
   const [addCost, setAddCost] = useState(0)
   const [approverId, setApproverId] = useState<number | null>(null)
+  type QuoteDraft = { quote_status?: string; quoted_amount?: number | null; quote_date?: string; quote_notes?: string }
+  const [quoteEdits, setQuoteEdits] = useState<Record<number, QuoteDraft>>({})
 
   const { data, isLoading, error } = usePurchaseRequests(statusFilter ? { status: statusFilter } : {})
   const { data: locations } = useLocations()
@@ -73,9 +83,11 @@ export default function PurchaseRequestsPage() {
   const { data: vendors } = useVendors()
   const { data: users } = useUsers()
 
+  const createMutation = useCreatePurchaseRequest()
   const updateMutation = useUpdatePurchaseRequest()
   const deleteMutation = useDeletePurchaseRequest()
   const addVendorMutation = useAddPurchaseRequestVendor()
+  const updateVendorQuoteMutation = useUpdatePurchaseRequestVendorQuote()
   const removeVendorMutation = useRemovePurchaseRequestVendor()
   const addMaterialMutation = useAddPurchaseRequestMaterial()
   const removeMaterialMutation = useRemovePurchaseRequestMaterial()
@@ -98,9 +110,15 @@ export default function PurchaseRequestsPage() {
     setAddMaterialId(null)
     setAddServiceId(null)
     setApproverId(null)
+    setQuoteEdits({})
+  }
+  function openCreateModal() {
+    setIsCreating(true)
+    setForm(NEW_REQUEST)
   }
   function closeModal() {
     setSelected(null)
+    setIsCreating(false)
     setForm({})
   }
   function refreshSelected(updated: PurchaseRequest) {
@@ -108,21 +126,24 @@ export default function PurchaseRequestsPage() {
     setForm(updated)
   }
   function handleSave() {
-    if (!selected) return
-    updateMutation.mutate(
-      {
-        id: selected.purchase_request_id,
-        data: {
-          request_type: form.request_type,
-          status: form.status,
-          location_id: form.location_id,
-          total_estimated_cost: form.total_estimated_cost,
-          required_by_date: form.required_by_date ?? null,
-          justification: form.justification,
+    if (isCreating) {
+      createMutation.mutate(form, { onSuccess: closeModal })
+    } else if (selected) {
+      updateMutation.mutate(
+        {
+          id: selected.purchase_request_id,
+          data: {
+            request_type: form.request_type,
+            status: form.status,
+            location_id: form.location_id,
+            total_estimated_cost: form.total_estimated_cost,
+            required_by_date: form.required_by_date ?? null,
+            justification: form.justification,
+          },
         },
-      },
-      { onSuccess: closeModal },
-    )
+        { onSuccess: closeModal },
+      )
+    }
   }
   function handleDelete() {
     if (!selected) return
@@ -146,6 +167,27 @@ export default function PurchaseRequestsPage() {
   function handleRemoveVendor(vendorId: number) {
     if (!selected) return
     removeVendorMutation.mutate({ id: selected.purchase_request_id, vendorId }, { onSuccess: refreshSelected })
+  }
+  function setQuoteDraft(vendorId: number, patch: QuoteDraft) {
+    setQuoteEdits((prev) => ({ ...prev, [vendorId]: { ...prev[vendorId], ...patch } }))
+  }
+  function handleSaveQuote(vendorId: number) {
+    if (!selected) return
+    const draft = quoteEdits[vendorId]
+    if (!draft) return
+    updateVendorQuoteMutation.mutate(
+      { id: selected.purchase_request_id, vendorId, data: draft },
+      {
+        onSuccess: (updated) => {
+          refreshSelected(updated)
+          setQuoteEdits((prev) => {
+            const next = { ...prev }
+            delete next[vendorId]
+            return next
+          })
+        },
+      },
+    )
   }
   function handleAddMaterial() {
     if (!selected || !addMaterialId) return
@@ -196,6 +238,8 @@ export default function PurchaseRequestsPage() {
 
   const canApprove = selected && !['Approved', 'Converted', 'Rejected'].includes(selected.status)
   const canConvert = selected && selected.status === 'Approved' && !selected.converted_to_po_id
+  const isModalOpen = !!selected || isCreating
+  const canSave = !!form.requestor_id && !!form.location_id && !!form.request_type && !!form.request_date
 
   return (
     <>
@@ -207,6 +251,8 @@ export default function PurchaseRequestsPage() {
         isLoading={isLoading}
         error={error ? (error as Error).message : undefined}
         onRowClick={openModal}
+        onAddNew={openCreateModal}
+        addNewLabel="Add purchase request"
         renderRow={(pr) => ({
           type: <Tag type="cool-gray">{pr.request_type}</Tag>,
           requestor: pr.requestor_name ?? '—',
@@ -231,45 +277,48 @@ export default function PurchaseRequestsPage() {
         }
       />
 
-      {selected && (
+      {isModalOpen && (
         <EntityModal
-          open={!!selected}
+          open={isModalOpen}
           onClose={closeModal}
-          title={`Purchase Request #${selected.purchase_request_id}`}
-          label={selected.request_type}
+          title={isCreating ? 'New Purchase Request' : `Purchase Request #${(selected as PurchaseRequest).purchase_request_id}`}
+          label={form.request_type}
           onSave={handleSave}
-          saveLoading={updateMutation.isPending}
-          onDelete={handleDelete}
+          saveLoading={createMutation.isPending || updateMutation.isPending}
+          saveDisabled={isCreating && !canSave}
+          onDelete={isCreating ? undefined : handleDelete}
           deleteLoading={deleteMutation.isPending}
-          errorMessage={updateMutation.error ? (updateMutation.error as Error).message : null}
+          errorMessage={(createMutation.error as Error)?.message ?? (updateMutation.error as Error)?.message ?? null}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem' }}>
-            <StatusTag status={selected.status} colorMap={STATUS_COLORS} />
-            {selected.converted_to_po_id && <span>→ PO #{selected.converted_to_po_id}</span>}
-            {canApprove && (
-              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-end' }}>
-                <Select
-                  id="pr-approver"
-                  labelText="Approver"
-                  value={approverId ?? ''}
-                  onChange={(e) => setApproverId(e.target.value ? Number(e.target.value) : null)}
-                >
-                  <SelectItem value="" text="Select approver…" />
-                  {users?.map((u) => (
-                    <SelectItem key={u.user_id} value={u.user_id} text={u.name} />
-                  ))}
-                </Select>
-                <Button kind="tertiary" size="sm" disabled={!approverId || approveMutation.isPending} onClick={handleApprove}>
-                  Approve
+          {!isCreating && selected && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem' }}>
+              <StatusTag status={selected.status} colorMap={STATUS_COLORS} />
+              {selected.converted_to_po_id && <span>→ PO #{selected.converted_to_po_id}</span>}
+              {canApprove && (
+                <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-end' }}>
+                  <Select
+                    id="pr-approver"
+                    labelText="Approver"
+                    value={approverId ?? ''}
+                    onChange={(e) => setApproverId(e.target.value ? Number(e.target.value) : null)}
+                  >
+                    <SelectItem value="" text="Select approver…" />
+                    {users?.map((u) => (
+                      <SelectItem key={u.user_id} value={u.user_id} text={u.name} />
+                    ))}
+                  </Select>
+                  <Button kind="tertiary" size="sm" disabled={!approverId || approveMutation.isPending} onClick={handleApprove}>
+                    Approve
+                  </Button>
+                </div>
+              )}
+              {canConvert && (
+                <Button kind="tertiary" size="sm" disabled={convertMutation.isPending} onClick={handleConvert}>
+                  Convert to PO
                 </Button>
-              </div>
-            )}
-            {canConvert && (
-              <Button kind="tertiary" size="sm" disabled={convertMutation.isPending} onClick={handleConvert}>
-                Convert to PO
-              </Button>
-            )}
-          </div>
+              )}
+            </div>
+          )}
 
           <Select id="pr-type" labelText="Request type" value={form.request_type ?? ''} onChange={(e) => setForm({ ...form, request_type: e.target.value as 'Material' | 'Service' })}>
             <SelectItem value="Material" text="Material" />
@@ -280,15 +329,41 @@ export default function PurchaseRequestsPage() {
               <SelectItem key={s} value={s} text={s} />
             ))}
           </Select>
-          <TextInput id="pr-requestor" labelText="Requestor" value={selected.requestor_name ?? '—'} readOnly />
-          <TextInput id="pr-request-date" labelText="Request date" value={selected.request_date} readOnly />
-          {selected.approved_by_name && <TextInput id="pr-approved-by" labelText="Approved by" value={selected.approved_by_name} readOnly />}
+          {isCreating ? (
+            <>
+              <Select
+                id="pr-requestor-new"
+                labelText="Requestor"
+                value={form.requestor_id ?? ''}
+                onChange={(e) => setForm({ ...form, requestor_id: Number(e.target.value) })}
+              >
+                <SelectItem value="" text="— Select requestor —" />
+                {users?.map((u) => (
+                  <SelectItem key={u.user_id} value={u.user_id} text={u.name} />
+                ))}
+              </Select>
+              <TextInput
+                id="pr-request-date-new"
+                labelText="Request date"
+                type="date"
+                value={form.request_date ?? ''}
+                onChange={(e) => setForm({ ...form, request_date: e.target.value })}
+              />
+            </>
+          ) : (
+            <>
+              <TextInput id="pr-requestor" labelText="Requestor" value={selected?.requestor_name ?? '—'} readOnly />
+              <TextInput id="pr-request-date" labelText="Request date" value={selected?.request_date ?? ''} readOnly />
+              {selected?.approved_by_name && <TextInput id="pr-approved-by" labelText="Approved by" value={selected.approved_by_name} readOnly />}
+            </>
+          )}
           <Select
             id="pr-location"
             labelText="Location"
             value={form.location_id ?? ''}
             onChange={(e) => setForm({ ...form, location_id: Number(e.target.value) })}
           >
+            <SelectItem value="" text="— Select location —" />
             {locations?.map((l) => (
               <SelectItem key={l.location_id} value={l.location_id} text={l.name} />
             ))}
@@ -313,103 +388,176 @@ export default function PurchaseRequestsPage() {
             onChange={(e) => setForm({ ...form, justification: e.target.value })}
           />
 
-          <h5 style={{ marginTop: '1.5rem', marginBottom: '0.5rem' }}>Vendor Quotes</h5>
-          {(form.vendors ?? []).length === 0 ? (
-            <p style={{ color: 'var(--cds-text-secondary)' }}>No vendors added yet.</p>
-          ) : (
-            <Table size="sm">
-              <TableHead>
-                <TableRow>
-                  <TableHeader>Vendor</TableHeader>
-                  <TableHeader>Quote Status</TableHeader>
-                  <TableHeader>Amount</TableHeader>
-                  <TableHeader>Date</TableHeader>
-                  <TableHeader>Notes</TableHeader>
-                  <TableHeader></TableHeader>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {(form.vendors ?? []).map((v) => (
-                  <TableRow key={v.vendor_id}>
-                    <TableCell>{v.vendor_name}</TableCell>
-                    <TableCell>
-                      <StatusTag status={v.quote_status} colorMap={QUOTE_STATUS_COLORS} />
-                    </TableCell>
-                    <TableCell>{v.quoted_amount != null ? `$${v.quoted_amount}` : '—'}</TableCell>
-                    <TableCell>{v.quote_date ?? '—'}</TableCell>
-                    <TableCell>{v.quote_notes ?? '—'}</TableCell>
-                    <TableCell>
-                      <Button kind="ghost" size="sm" onClick={() => handleRemoveVendor(v.vendor_id)} disabled={removeVendorMutation.isPending}>
-                        Remove
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-          <RelationManager
-            title=""
-            items={[]}
-            onRemove={() => {}}
-            options={availableVendors}
-            selectedOptionId={addVendorId}
-            onSelectOption={setAddVendorId}
-            onAdd={handleAddVendor}
-            addLoading={addVendorMutation.isPending}
-            emptyMessage=""
-          />
+          {!isCreating && (
+            <>
+              <h5 style={{ marginTop: '1.5rem', marginBottom: '0.5rem' }}>Vendor Quotes</h5>
+              {(form.vendors ?? []).length === 0 ? (
+                <p style={{ color: 'var(--cds-text-secondary)' }}>No vendors added yet.</p>
+              ) : (
+                <Table size="sm">
+                  <TableHead>
+                    <TableRow>
+                      <TableHeader>Vendor</TableHeader>
+                      <TableHeader>Quote Status</TableHeader>
+                      <TableHeader>Amount</TableHeader>
+                      <TableHeader>Date</TableHeader>
+                      <TableHeader>Notes</TableHeader>
+                      <TableHeader></TableHeader>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {(form.vendors ?? []).map((v) => {
+                      const draft = quoteEdits[v.vendor_id]
+                      const hasDraft = !!draft
+                      return (
+                        <TableRow key={v.vendor_id}>
+                          <TableCell>{v.vendor_name}</TableCell>
+                          <TableCell>
+                            <div style={{ minWidth: '140px' }}>
+                              <Select
+                                id={`pr-quote-status-${v.vendor_id}`}
+                                labelText=""
+                                hideLabel
+                                size="sm"
+                                value={draft?.quote_status ?? v.quote_status}
+                                onChange={(e) => setQuoteDraft(v.vendor_id, { quote_status: e.target.value })}
+                              >
+                                {['Pending', 'Quoted', 'Selected', 'Declined'].map((s) => (
+                                  <SelectItem key={s} value={s} text={s} />
+                                ))}
+                              </Select>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div style={{ width: '110px' }}>
+                              <NumberInput
+                                id={`pr-quote-amount-${v.vendor_id}`}
+                                label=""
+                                hideLabel
+                                size="sm"
+                                min={0}
+                                step={0.01}
+                                value={draft?.quoted_amount ?? v.quoted_amount ?? 0}
+                                onChange={(_e, { value }) => setQuoteDraft(v.vendor_id, { quoted_amount: Number(value) })}
+                              />
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div style={{ width: '150px' }}>
+                              <TextInput
+                                id={`pr-quote-date-${v.vendor_id}`}
+                                labelText=""
+                                hideLabel
+                                size="sm"
+                                type="date"
+                                value={draft?.quote_date ?? v.quote_date ?? ''}
+                                onChange={(e) => setQuoteDraft(v.vendor_id, { quote_date: e.target.value })}
+                              />
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div style={{ minWidth: '160px' }}>
+                              <TextInput
+                                id={`pr-quote-notes-${v.vendor_id}`}
+                                labelText=""
+                                hideLabel
+                                size="sm"
+                                value={draft?.quote_notes ?? v.quote_notes ?? ''}
+                                onChange={(e) => setQuoteDraft(v.vendor_id, { quote_notes: e.target.value })}
+                              />
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div style={{ display: 'flex', gap: '0.25rem' }}>
+                              <Button
+                                kind="ghost"
+                                size="sm"
+                                onClick={() => handleSaveQuote(v.vendor_id)}
+                                disabled={!hasDraft || updateVendorQuoteMutation.isPending}
+                              >
+                                Save
+                              </Button>
+                              <Button kind="ghost" size="sm" onClick={() => handleRemoveVendor(v.vendor_id)} disabled={removeVendorMutation.isPending}>
+                                Remove
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </Table>
+              )}
+              <RelationManager
+                title=""
+                items={[]}
+                onRemove={() => {}}
+                options={availableVendors}
+                selectedOptionId={addVendorId}
+                onSelectOption={setAddVendorId}
+                onAdd={handleAddVendor}
+                addLoading={addVendorMutation.isPending}
+                emptyMessage=""
+              />
 
-          {form.request_type === 'Material' ? (
-            <RelationManager
-              title="Materials"
-              items={currentItems
-                .filter((i) => i.material_id !== undefined)
-                .map((i) => ({
-                  id: i.material_id as number,
-                  label: `${i.material_code} — ${i.short_description} (qty: ${i.quantity}${i.estimated_unit_cost ? `, ~$${i.estimated_unit_cost}/unit` : ''})`,
-                }))}
-              onRemove={handleRemoveMaterial}
-              removeLoading={removeMaterialMutation.isPending}
-              options={availableMaterials}
-              selectedOptionId={addMaterialId}
-              onSelectOption={setAddMaterialId}
-              extraFields={
-                <>
-                  <NumberInput id="pr-add-qty" label="Qty" min={0.01} step={0.01} value={addQty} onChange={(_e, { value }) => setAddQty(Number(value))} />
-                  <NumberInput
-                    id="pr-add-unit-cost"
-                    label="Est. $/unit"
-                    min={0}
-                    step={0.01}
-                    value={addUnitCost}
-                    onChange={(_e, { value }) => setAddUnitCost(Number(value))}
-                  />
-                </>
-              }
-              onAdd={handleAddMaterial}
-              addLoading={addMaterialMutation.isPending}
-            />
-          ) : (
-            <RelationManager
-              title="Services"
-              items={currentItems
-                .filter((i) => i.service_id !== undefined)
-                .map((i) => ({
-                  id: i.service_id as number,
-                  label: `${i.short_description}${i.estimated_cost ? ` (~$${i.estimated_cost})` : ''}`,
-                }))}
-              onRemove={handleRemoveService}
-              removeLoading={removeServiceMutation.isPending}
-              options={availableServices}
-              selectedOptionId={addServiceId}
-              onSelectOption={setAddServiceId}
-              extraFields={
-                <NumberInput id="pr-add-cost" label="Est. cost" min={0} step={0.01} value={addCost} onChange={(_e, { value }) => setAddCost(Number(value))} />
-              }
-              onAdd={handleAddService}
-              addLoading={addServiceMutation.isPending}
-            />
+              {form.request_type === 'Material' ? (
+                <RelationManager
+                  title="Materials"
+                  items={currentItems
+                    .filter((i) => i.material_id !== undefined)
+                    .map((i) => ({
+                      id: i.material_id as number,
+                      label: `${i.material_code} — ${i.material_name} (qty: ${i.quantity}${i.estimated_unit_cost ? `, ~$${i.estimated_unit_cost}/unit` : ''})`,
+                    }))}
+                  onRemove={handleRemoveMaterial}
+                  removeLoading={removeMaterialMutation.isPending}
+                  options={availableMaterials}
+                  selectedOptionId={addMaterialId}
+                  onSelectOption={setAddMaterialId}
+                  extraFields={
+                    <>
+                      <div style={{ width: '100px' }}>
+                        <NumberInput id="pr-add-qty" label="Qty" min={0.01} step={0.01} value={addQty} onChange={(_e, { value }) => setAddQty(Number(value))} />
+                      </div>
+                      <div style={{ width: '120px' }}>
+                        <NumberInput
+                          id="pr-add-unit-cost"
+                          label="Est. $/unit"
+                          min={0}
+                          step={0.01}
+                          value={addUnitCost}
+                          onChange={(_e, { value }) => setAddUnitCost(Number(value))}
+                        />
+                      </div>
+                    </>
+                  }
+                  onAdd={handleAddMaterial}
+                  addLoading={addMaterialMutation.isPending}
+                />
+              ) : (
+                <RelationManager
+                  title="Services"
+                  items={currentItems
+                    .filter((i) => i.service_id !== undefined)
+                    .map((i) => ({
+                      id: i.service_id as number,
+                      label: `${i.service_name}${i.estimated_cost ? ` (~$${i.estimated_cost})` : ''}`,
+                    }))}
+                  onRemove={handleRemoveService}
+                  removeLoading={removeServiceMutation.isPending}
+                  options={availableServices}
+                  selectedOptionId={addServiceId}
+                  onSelectOption={setAddServiceId}
+                  extraFields={
+                    <div style={{ width: '120px' }}>
+                      <NumberInput id="pr-add-cost" label="Est. cost" min={0} step={0.01} value={addCost} onChange={(_e, { value }) => setAddCost(Number(value))} />
+                    </div>
+                  }
+                  onAdd={handleAddService}
+                  addLoading={addServiceMutation.isPending}
+                />
+              )}
+            </>
           )}
         </EntityModal>
       )}

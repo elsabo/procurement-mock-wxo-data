@@ -101,16 +101,15 @@ class MaintenanceOrder(db.Model):
             if self.location:
                 data['location_name'] = self.location.name
             
-            if self.materials:
-                data['materials'] = [
-                    {
-                        'material_id': m.material_id,
-                        'material_code': m.material.internal_code if m.material else None,
-                        'short_description': m.material.short_description if m.material else None,
-                        'quantity_used': float(m.quantity_used)
-                    }
-                    for m in self.materials
-                ]
+            data['materials'] = [
+                {
+                    'material_id': m.material_id,
+                    'material_code': m.material.internal_code if m.material else None,
+                    'short_description': m.material.short_description if m.material else None,
+                    'quantity_used': float(m.quantity_used)
+                }
+                for m in self.materials
+            ] if self.materials else []
         
         return data
     

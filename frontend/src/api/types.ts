@@ -181,7 +181,8 @@ export interface PurchaseRequestItemLine {
   estimated_unit_cost?: number | null
   estimated_cost?: number | null
   material_code?: string
-  short_description?: string
+  material_name?: string
+  service_name?: string
 }
 
 export interface PurchaseRequest {

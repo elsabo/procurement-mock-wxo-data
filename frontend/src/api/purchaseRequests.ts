@@ -9,6 +9,14 @@ export function usePurchaseRequests(filters: { status?: string; request_type?: s
   })
 }
 
+export function useCreatePurchaseRequest() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (data: Partial<PurchaseRequest>) => api.post<PurchaseRequest>('/purchase-requests', data),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['purchase-requests'] }),
+  })
+}
+
 export function useUpdatePurchaseRequest() {
   const queryClient = useQueryClient()
   return useMutation({
@@ -31,6 +39,22 @@ export function useAddPurchaseRequestVendor() {
   return useMutation({
     mutationFn: ({ id, vendor_id }: { id: number; vendor_id: number }) =>
       api.post<PurchaseRequest>(`/purchase-requests/${id}/vendors`, { vendor_id }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['purchase-requests'] }),
+  })
+}
+
+export function useUpdatePurchaseRequestVendorQuote() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      id,
+      vendorId,
+      data,
+    }: {
+      id: number
+      vendorId: number
+      data: { quote_status?: string; quoted_amount?: number | null; quote_date?: string | null; quote_notes?: string | null }
+    }) => api.put<PurchaseRequest>(`/purchase-requests/${id}/vendors/${vendorId}`, data),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['purchase-requests'] }),
   })
 }

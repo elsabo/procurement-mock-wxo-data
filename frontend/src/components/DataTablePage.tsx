@@ -10,10 +10,12 @@ import {
   TableContainer,
   TableToolbar,
   TableToolbarContent,
+  Button,
   Pagination,
   InlineLoading,
   InlineNotification,
 } from '@carbon/react'
+import { Add } from '@carbon/icons-react'
 
 interface DataTablePageProps<T> {
   title: string
@@ -26,6 +28,9 @@ interface DataTablePageProps<T> {
   onRowClick?: (item: T) => void
   /** Search input / dropdown filters, rendered in the table toolbar. */
   toolbar?: ReactNode
+  /** Shows an "Add new" button in the toolbar when provided. */
+  onAddNew?: () => void
+  addNewLabel?: string
   isLoading?: boolean
   error?: string
   emptyMessage?: string
@@ -39,6 +44,8 @@ export default function DataTablePage<T>({
   renderRow,
   onRowClick,
   toolbar,
+  onAddNew,
+  addNewLabel = 'Add new',
   isLoading,
   error,
   emptyMessage = 'No records found.',
@@ -73,9 +80,16 @@ export default function DataTablePage<T>({
       <DataTable rows={rows} headers={headers}>
         {({ rows: tableRows, headers: tableHeaders, getHeaderProps, getRowProps, getTableProps, getTableContainerProps }) => (
           <TableContainer {...getTableContainerProps()}>
-            {toolbar && (
+            {(toolbar || onAddNew) && (
               <TableToolbar>
-                <TableToolbarContent>{toolbar}</TableToolbarContent>
+                <TableToolbarContent>
+                  {toolbar}
+                  {onAddNew && (
+                    <Button renderIcon={Add} onClick={onAddNew}>
+                      {addNewLabel}
+                    </Button>
+                  )}
+                </TableToolbarContent>
               </TableToolbar>
             )}
             <Table {...getTableProps()}>

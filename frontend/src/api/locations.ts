@@ -9,6 +9,14 @@ export function useLocations(filters: { location_type?: string } = {}) {
   })
 }
 
+export function useCreateLocation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (data: Partial<Location>) => api.post<Location>('/locations', data),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['locations'] }),
+  })
+}
+
 export function useUpdateLocation() {
   const queryClient = useQueryClient()
   return useMutation({

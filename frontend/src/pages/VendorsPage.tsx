@@ -3,7 +3,7 @@ import { TableToolbarSearch, TextInput } from '@carbon/react'
 import DataTablePage from '../components/DataTablePage'
 import EntityModal from '../components/EntityModal'
 import RelationManager from '../components/RelationManager'
-import { useVendors, useUpdateVendor, useDeleteVendor } from '../api/vendors'
+import { useVendors, useCreateVendor, useUpdateVendor, useDeleteVendor } from '../api/vendors'
 import { useLocations } from '../api/locations'
 import type { Vendor } from '../api/types'
 
@@ -17,11 +17,13 @@ const HEADERS = [
 export default function VendorsPage() {
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState<Vendor | null>(null)
+  const [isCreating, setIsCreating] = useState(false)
   const [form, setForm] = useState<Partial<Vendor>>({})
   const [addLocationId, setAddLocationId] = useState<number | null>(null)
 
   const { data, isLoading, error } = useVendors()
   const { data: locations } = useLocations()
+  const createMutation = useCreateVendor()
   const updateMutation = useUpdateVendor()
   const deleteMutation = useDeleteVendor()
 
@@ -37,25 +39,29 @@ export default function VendorsPage() {
     setForm(v)
     setAddLocationId(null)
   }
+  function openCreateModal() {
+    setIsCreating(true)
+    setForm({})
+    setAddLocationId(null)
+  }
   function closeModal() {
     setSelected(null)
+    setIsCreating(false)
     setForm({})
   }
   function handleSave() {
-    if (!selected) return
-    updateMutation.mutate(
-      {
-        id: selected.vendor_id,
-        data: {
-          vendor_name: form.vendor_name,
-          contact_name: form.contact_name,
-          contact_email: form.contact_email,
-          contact_phone: form.contact_phone,
-          address: form.address,
-        },
-      },
-      { onSuccess: closeModal },
-    )
+    const data = {
+      vendor_name: form.vendor_name,
+      contact_name: form.contact_name,
+      contact_email: form.contact_email,
+      contact_phone: form.contact_phone,
+      address: form.address,
+    }
+    if (isCreating) {
+      createMutation.mutate(data, { onSuccess: closeModal })
+    } else if (selected) {
+      updateMutation.mutate({ id: selected.vendor_id, data }, { onSuccess: closeModal })
+    }
   }
   function handleDelete() {
     if (!selected) return
@@ -98,6 +104,9 @@ export default function VendorsPage() {
     .filter((l) => !currentLocationIds().includes(l.location_id))
     .map((l) => ({ id: l.location_id, label: `${l.name} (${l.location_type})` }))
 
+  const isModalOpen = !!selected || isCreating
+  const canSave = !!form.vendor_name
+
   return (
     <>
       <DataTablePage
@@ -108,6 +117,8 @@ export default function VendorsPage() {
         isLoading={isLoading}
         error={error ? (error as Error).message : undefined}
         onRowClick={openModal}
+        onAddNew={openCreateModal}
+        addNewLabel="Add vendor"
         renderRow={(v) => ({
           name: <strong>{v.vendor_name}</strong>,
           contact: v.contact_name ?? '—',
@@ -117,17 +128,18 @@ export default function VendorsPage() {
         toolbar={<TableToolbarSearch persistent placeholder="Search vendors…" onChange={(_e, value) => setSearch(value ?? '')} />}
       />
 
-      {selected && (
+      {isModalOpen && (
         <EntityModal
-          open={!!selected}
+          open={isModalOpen}
           onClose={closeModal}
-          title={selected.vendor_name}
+          title={isCreating ? 'New Vendor' : (selected as Vendor).vendor_name}
           label="Vendor"
           onSave={handleSave}
-          saveLoading={updateMutation.isPending}
-          onDelete={handleDelete}
+          saveLoading={createMutation.isPending || updateMutation.isPending}
+          saveDisabled={isCreating && !canSave}
+          onDelete={isCreating ? undefined : handleDelete}
           deleteLoading={deleteMutation.isPending}
-          errorMessage={updateMutation.error ? (updateMutation.error as Error).message : null}
+          errorMessage={(createMutation.error as Error)?.message ?? (updateMutation.error as Error)?.message ?? null}
         >
           <TextInput
             id="ven-name"
@@ -160,17 +172,19 @@ export default function VendorsPage() {
             onChange={(e) => setForm({ ...form, address: e.target.value })}
           />
 
-          <RelationManager
-            title="Locations"
-            items={linkedLocations.map((l) => ({ id: l.location_id, label: `${l.name} (${l.location_type})` }))}
-            onRemove={handleRemoveLocation}
-            removeLoading={updateMutation.isPending}
-            options={availableLocations}
-            selectedOptionId={addLocationId}
-            onSelectOption={setAddLocationId}
-            onAdd={handleAddLocation}
-            addLoading={updateMutation.isPending}
-          />
+          {!isCreating && (
+            <RelationManager
+              title="Locations"
+              items={linkedLocations.map((l) => ({ id: l.location_id, label: `${l.name} (${l.location_type})` }))}
+              onRemove={handleRemoveLocation}
+              removeLoading={updateMutation.isPending}
+              options={availableLocations}
+              selectedOptionId={addLocationId}
+              onSelectOption={setAddLocationId}
+              onAdd={handleAddLocation}
+              addLoading={updateMutation.isPending}
+            />
+          )}
         </EntityModal>
       )}
     </>

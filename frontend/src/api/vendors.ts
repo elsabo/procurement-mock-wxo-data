@@ -9,6 +9,14 @@ export function useVendors(filters: { location_id?: number } = {}) {
   })
 }
 
+export function useCreateVendor() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (data: Partial<Vendor>) => api.post<Vendor>('/vendors', data),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['vendors'] }),
+  })
+}
+
 export function useUpdateVendor() {
   const queryClient = useQueryClient()
   return useMutation({

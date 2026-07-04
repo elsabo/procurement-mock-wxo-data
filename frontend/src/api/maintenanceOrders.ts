@@ -9,6 +9,14 @@ export function useMaintenanceOrders(filters: { status?: string } = {}) {
   })
 }
 
+export function useCreateMaintenanceOrder() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (data: Partial<MaintenanceOrder>) => api.post<MaintenanceOrder>('/maintenance-orders', data),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['maintenance-orders'] }),
+  })
+}
+
 export function useUpdateMaintenanceOrder() {
   const queryClient = useQueryClient()
   return useMutation({
