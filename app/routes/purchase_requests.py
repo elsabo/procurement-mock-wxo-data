@@ -17,7 +17,7 @@ from app.models.location import Location
 from app.models.vendor import Vendor
 from app.models.material import Material
 from app.models.service import Service
-from app.models.purchase_order import PurchaseOrder
+from app.models.purchase_order import PurchaseOrder, PurchaseOrderMaterial, PurchaseOrderService
 
 purchase_requests_bp = Blueprint('purchase_requests', __name__, url_prefix='/api/purchase-requests')
 
@@ -402,6 +402,40 @@ def update_vendor_quote(pr_id, vendor_id):
         }), 500
 
 
+@purchase_requests_bp.route('/<int:pr_id>/vendors/<int:vendor_id>', methods=['DELETE'])
+def remove_vendor_from_request(pr_id, vendor_id):
+    """Remove a vendor from a purchase request"""
+    try:
+        pr_vendor = PurchaseRequestVendor.query.filter_by(
+            purchase_request_id=pr_id,
+            vendor_id=vendor_id
+        ).first()
+
+        if not pr_vendor:
+            return jsonify({
+                'success': False,
+                'error': 'Vendor not found for this purchase request'
+            }), 404
+
+        db.session.delete(pr_vendor)
+        db.session.commit()
+
+        purchase_request = PurchaseRequest.query.get(pr_id)
+
+        return jsonify({
+            'success': True,
+            'data': purchase_request.to_dict(include_details=True),
+            'message': 'Vendor removed successfully'
+        }), 200
+
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+
 @purchase_requests_bp.route('/<int:pr_id>/approve', methods=['POST'])
 def approve_purchase_request(pr_id):
     """Approve a purchase request"""
@@ -477,11 +511,24 @@ def convert_to_purchase_order(pr_id):
         
         db.session.add(purchase_order)
         db.session.flush()
-        
-        # Copy materials or services to purchase order
-        # (This would need the PurchaseOrderMaterial/Service models)
-        # For now, just link the PR to the PO
-        
+
+        # Copy materials or services from the request onto the new order
+        if purchase_request.request_type == 'Material':
+            for pr_material in purchase_request.materials:
+                db.session.add(PurchaseOrderMaterial(
+                    purchase_order_id=purchase_order.purchase_order_id,
+                    material_id=pr_material.material_id,
+                    quantity=pr_material.quantity,
+                    unit_cost=pr_material.estimated_unit_cost or Decimal('0')
+                ))
+        elif purchase_request.request_type == 'Service':
+            for pr_service in purchase_request.services:
+                db.session.add(PurchaseOrderService(
+                    purchase_order_id=purchase_order.purchase_order_id,
+                    service_id=pr_service.service_id,
+                    cost=pr_service.estimated_cost or Decimal('0')
+                ))
+
         purchase_request.status = 'Converted'
         purchase_request.converted_to_po_id = purchase_order.purchase_order_id
         
@@ -664,6 +711,40 @@ def add_purchase_request_material(pr_id):
         }), 500
 
 
+@purchase_requests_bp.route('/<int:pr_id>/materials/<int:material_id>', methods=['DELETE'])
+def remove_purchase_request_material(pr_id, material_id):
+    """Remove a material from a purchase request"""
+    try:
+        pr_material = PurchaseRequestMaterial.query.filter_by(
+            purchase_request_id=pr_id,
+            material_id=material_id
+        ).first()
+
+        if not pr_material:
+            return jsonify({
+                'success': False,
+                'error': 'Material not found on this purchase request'
+            }), 404
+
+        db.session.delete(pr_material)
+        db.session.commit()
+
+        purchase_request = PurchaseRequest.query.get(pr_id)
+
+        return jsonify({
+            'success': True,
+            'data': purchase_request.to_dict(include_details=True),
+            'message': 'Material removed from purchase request'
+        }), 200
+
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+
 # Services endpoints for purchase requests
 @purchase_requests_bp.route('/<int:pr_id>/services', methods=['GET'])
 def get_purchase_request_services(pr_id):
@@ -754,7 +835,41 @@ def add_purchase_request_service(pr_id):
                 'estimated_cost': float(pr_service.estimated_cost) if pr_service.estimated_cost else None
             }
         }), 201
-        
+
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+
+@purchase_requests_bp.route('/<int:pr_id>/services/<int:service_id>', methods=['DELETE'])
+def remove_purchase_request_service(pr_id, service_id):
+    """Remove a service from a purchase request"""
+    try:
+        pr_service = PurchaseRequestService.query.filter_by(
+            purchase_request_id=pr_id,
+            service_id=service_id
+        ).first()
+
+        if not pr_service:
+            return jsonify({
+                'success': False,
+                'error': 'Service not found on this purchase request'
+            }), 404
+
+        db.session.delete(pr_service)
+        db.session.commit()
+
+        purchase_request = PurchaseRequest.query.get(pr_id)
+
+        return jsonify({
+            'success': True,
+            'data': purchase_request.to_dict(include_details=True),
+            'message': 'Service removed from purchase request'
+        }), 200
+
     except Exception as e:
         db.session.rollback()
         return jsonify({

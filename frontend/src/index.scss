@@ -1,0 +1,12 @@
+@use '@carbon/react';
+
+body {
+  margin: 0;
+}
+
+// The UI shell's fixed header needs the content area pushed down;
+// @carbon/react's <Content> component already adds this, kept here
+// only as a safety net for any un-shelled full-bleed page.
+#root {
+  min-height: 100vh;
+}

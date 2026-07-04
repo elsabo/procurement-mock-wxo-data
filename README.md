@@ -14,7 +14,7 @@ This API provides complete CRUD operations and transaction management for procur
 This demo application simulates a complete procurement workflow with:
 - **10 Core Entities**: User, Vendor, Materials, Services, Inventory, Location, Maintenance Orders, Purchase Orders, Vouchers, and Agreements
 - **Full CRUD Operations**: Create, Read, Update, Delete for all entities
-- **HTMX Dashboard**: Modern, responsive web UI with CEMEX branding
+- **Carbon React Dashboard**: IBM Carbon Design System SPA (`frontend/`) — Flask serves it as static files and is otherwise a pure JSON API
 - **Transaction Endpoints**: Specialized endpoints for complex business operations
 - **QR Code Generation**: Automatic QR code generation for vouchers
 - **DB2 Database**: Reliable and scalable DB2 database backend
@@ -83,6 +83,12 @@ This demo application simulates a complete procurement workflow with:
 - **Flask-CORS** - Cross-origin resource sharing
 - **Gunicorn 21.2.0** - Production WSGI server
 
+### Frontend
+- **React 19 + TypeScript** - `frontend/`, built with Vite
+- **@carbon/react** - IBM Carbon Design System components (UI shell, DataTable, Modal, etc.)
+- **React Router** - Client-side routing (Flask serves the built SPA + a catch-all route)
+- **@tanstack/react-query** - Server-state fetching, caching, and mutation invalidation
+
 ### Additional Libraries
 - **PyMySQL** - MySQL database connector
 - **qrcode** - QR code generation
@@ -132,6 +138,14 @@ cemex-procurement/
 │       ├── __init__.py
 │       ├── qr_generator.py
 │       └── validators.py
+├── frontend/                     # Carbon React SPA (Vite + TypeScript)
+│   ├── src/
+│   │   ├── api/                  # Fetch client + per-entity react-query hooks
+│   │   ├── components/           # DataTablePage, EntityModal, RelationManager, StatusTag
+│   │   ├── pages/                 # One page per entity + DashboardPage
+│   │   └── App.tsx               # Carbon UI shell (Header/SideNav) + routes
+│   ├── dist/                      # Build output — copied into the Docker image, not committed
+│   └── package.json
 ├── database/
 │   └── ...
 ├── docs/
@@ -139,7 +153,7 @@ cemex-procurement/
 ├── .dockerignore
 ├── .env.
 ├── .gitignore
-├── Dockerfile
+├── Dockerfile                  # Multi-stage: Node builds frontend/, then Python runtime
 ├── requirements.txt           # Python dependencies
 └── run.py                     # Application entry point
 ```
@@ -241,9 +255,19 @@ db2 "CREATE DATABASE cxprocdb USING CODESET UTF-8 TERRITORY US COLLATE USING SYS
    python run.py
    ```
 
-7. **Access the API**
+7. **Access the dashboard**
    ```
    http://localhost:8080
+   ```
+   Flask serves the pre-built Carbon React SPA from `frontend/dist`. If that folder doesn't exist yet (fresh clone), build it first — see step 8.
+
+8. **(Optional) Build or develop the frontend**
+   ```bash
+   cd frontend
+   npm install
+   npm run build   # production build -> served by Flask at http://localhost:8080
+   # or, for live-reload development against the Flask API above:
+   npm run dev      # Vite dev server at http://localhost:5173, proxies /api to :8080
    ```
 
 ## 📚 API Documentation

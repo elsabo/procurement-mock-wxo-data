@@ -43,6 +43,9 @@ build/
 dist/
 *.egg-info/
 
+# Node (frontend/ builds its own node_modules/dist inside the frontend-build stage)
+node_modules/
+
 # Database
 *.db
 *.sqlite

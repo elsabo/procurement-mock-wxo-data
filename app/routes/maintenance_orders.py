@@ -265,6 +265,92 @@ def delete_maintenance_order(order_id):
         }), 500
 
 
+@maintenance_orders_bp.route('/<int:order_id>/materials', methods=['POST'])
+def add_maintenance_order_material(order_id):
+    """Attach a material to a maintenance order"""
+    try:
+        order = MaintenanceOrder.query.get(order_id)
+        if not order:
+            return jsonify({
+                'success': False,
+                'error': 'Maintenance order not found'
+            }), 404
+
+        data = request.get_json()
+        if not data or 'material_id' not in data or 'quantity_used' not in data:
+            return jsonify({
+                'success': False,
+                'error': 'material_id and quantity_used are required'
+            }), 400
+
+        material = Material.query.get(data['material_id'])
+        if not material:
+            return jsonify({
+                'success': False,
+                'error': 'Material not found'
+            }), 404
+
+        existing_ids = [m.material_id for m in order.materials]
+        if data['material_id'] in existing_ids:
+            return jsonify({
+                'success': False,
+                'error': 'Material already attached to this maintenance order'
+            }), 400
+
+        mo_material = MaintenanceOrderMaterial(
+            maintenance_order_id=order_id,
+            material_id=data['material_id'],
+            quantity_used=data['quantity_used']
+        )
+        db.session.add(mo_material)
+        db.session.commit()
+
+        return jsonify({
+            'success': True,
+            'data': order.to_dict(),
+            'message': 'Material added to maintenance order'
+        }), 201
+
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+
+@maintenance_orders_bp.route('/<int:order_id>/materials/<int:material_id>', methods=['DELETE'])
+def remove_maintenance_order_material(order_id, material_id):
+    """Detach a material from a maintenance order"""
+    try:
+        mo_material = MaintenanceOrderMaterial.query.filter_by(
+            maintenance_order_id=order_id, material_id=material_id
+        ).first()
+
+        if not mo_material:
+            return jsonify({
+                'success': False,
+                'error': 'Material is not attached to this maintenance order'
+            }), 404
+
+        db.session.delete(mo_material)
+        db.session.commit()
+
+        order = MaintenanceOrder.query.get(order_id)
+        return jsonify({
+            'success': True,
+            'data': order.to_dict(),
+            'message': 'Material removed from maintenance order'
+        }), 200
+
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+
 @maintenance_orders_bp.route('/status/<status>', methods=['GET'])
 def get_orders_by_status(status):
     """Get all maintenance orders with a specific status"""

@@ -261,6 +261,179 @@ def delete_purchase_order(order_id):
         }), 500
 
 
+@purchase_orders_bp.route('/<int:order_id>/materials', methods=['POST'])
+def add_purchase_order_material(order_id):
+    """Attach a material line item to a purchase order"""
+    try:
+        order = PurchaseOrder.query.get(order_id)
+        if not order:
+            return jsonify({
+                'success': False,
+                'error': 'Purchase order not found'
+            }), 404
+
+        data = request.get_json()
+        if not data or 'material_id' not in data or 'quantity' not in data or 'unit_cost' not in data:
+            return jsonify({
+                'success': False,
+                'error': 'material_id, quantity and unit_cost are required'
+            }), 400
+
+        material = Material.query.get(data['material_id'])
+        if not material:
+            return jsonify({
+                'success': False,
+                'error': 'Material not found'
+            }), 404
+
+        existing_ids = [m.material_id for m in order.materials]
+        if data['material_id'] in existing_ids:
+            return jsonify({
+                'success': False,
+                'error': 'Material already attached to this purchase order'
+            }), 400
+
+        po_material = PurchaseOrderMaterial(
+            purchase_order_id=order_id,
+            material_id=data['material_id'],
+            quantity=Decimal(str(data['quantity'])),
+            unit_cost=Decimal(str(data['unit_cost']))
+        )
+        db.session.add(po_material)
+        db.session.commit()
+
+        return jsonify({
+            'success': True,
+            'data': order.to_dict(),
+            'message': 'Material added to purchase order'
+        }), 201
+
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+
+@purchase_orders_bp.route('/<int:order_id>/materials/<int:material_id>', methods=['DELETE'])
+def remove_purchase_order_material(order_id, material_id):
+    """Detach a material line item from a purchase order"""
+    try:
+        po_material = PurchaseOrderMaterial.query.filter_by(
+            purchase_order_id=order_id, material_id=material_id
+        ).first()
+
+        if not po_material:
+            return jsonify({
+                'success': False,
+                'error': 'Material is not attached to this purchase order'
+            }), 404
+
+        db.session.delete(po_material)
+        db.session.commit()
+
+        order = PurchaseOrder.query.get(order_id)
+        return jsonify({
+            'success': True,
+            'data': order.to_dict(),
+            'message': 'Material removed from purchase order'
+        }), 200
+
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+
+@purchase_orders_bp.route('/<int:order_id>/services', methods=['POST'])
+def add_purchase_order_service(order_id):
+    """Attach a service line item to a purchase order"""
+    try:
+        order = PurchaseOrder.query.get(order_id)
+        if not order:
+            return jsonify({
+                'success': False,
+                'error': 'Purchase order not found'
+            }), 404
+
+        data = request.get_json()
+        if not data or 'service_id' not in data or 'cost' not in data:
+            return jsonify({
+                'success': False,
+                'error': 'service_id and cost are required'
+            }), 400
+
+        service = Service.query.get(data['service_id'])
+        if not service:
+            return jsonify({
+                'success': False,
+                'error': 'Service not found'
+            }), 404
+
+        existing_ids = [s.service_id for s in order.services]
+        if data['service_id'] in existing_ids:
+            return jsonify({
+                'success': False,
+                'error': 'Service already attached to this purchase order'
+            }), 400
+
+        po_service = PurchaseOrderService(
+            purchase_order_id=order_id,
+            service_id=data['service_id'],
+            cost=Decimal(str(data['cost']))
+        )
+        db.session.add(po_service)
+        db.session.commit()
+
+        return jsonify({
+            'success': True,
+            'data': order.to_dict(),
+            'message': 'Service added to purchase order'
+        }), 201
+
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+
+@purchase_orders_bp.route('/<int:order_id>/services/<int:service_id>', methods=['DELETE'])
+def remove_purchase_order_service(order_id, service_id):
+    """Detach a service line item from a purchase order"""
+    try:
+        po_service = PurchaseOrderService.query.filter_by(
+            purchase_order_id=order_id, service_id=service_id
+        ).first()
+
+        if not po_service:
+            return jsonify({
+                'success': False,
+                'error': 'Service is not attached to this purchase order'
+            }), 404
+
+        db.session.delete(po_service)
+        db.session.commit()
+
+        order = PurchaseOrder.query.get(order_id)
+        return jsonify({
+            'success': True,
+            'data': order.to_dict(),
+            'message': 'Service removed from purchase order'
+        }), 200
+
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+
 @purchase_orders_bp.route('/status/<status>', methods=['GET'])
 def get_orders_by_status(status):
     """Get all purchase orders with a specific status"""
