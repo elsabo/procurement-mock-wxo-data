@@ -13,6 +13,7 @@ import {
   Theme,
 } from '@carbon/react'
 import { NAV_ENTRIES } from './nav'
+import WxoChat from './components/WxoChat'
 import DashboardPage from './pages/DashboardPage'
 import LocationsPage from './pages/LocationsPage'
 import UsersPage from './pages/UsersPage'
@@ -33,6 +34,7 @@ function App() {
 
   return (
     <Theme theme="g10">
+      <WxoChat />
       <HeaderContainer
         render={() => (
           <>
@@ -58,7 +60,7 @@ function App() {
               aria-label="Main navigation"
               expanded={isSideNavExpanded}
               isPersistent
-              onOverlayClick={() => setIsSideNavExpanded(false)}
+              
             >
               <SideNavItems>
                 {NAV_ENTRIES.map((entry) => (
@@ -79,7 +81,17 @@ function App() {
           </>
         )}
       />
-      <Content>
+      <Content
+        style={{
+          // Carbon's SideNav is always `position: fixed`; it only gets a matching
+          // margin-left on Content via CSS above the 1056px ("lg") breakpoint —
+          // below that, `isPersistent` has no effect and the nav floats on top of
+          // Content without resizing it. Drive the margin from our own toggle
+          // state instead so the layout pushes (never overlaps) at any width.
+          marginLeft: isSideNavExpanded ? '16rem' : '3rem',
+          transition: 'margin-left 110ms cubic-bezier(0.2, 0, 1, 0.9)',
+        }}
+      >
         <Routes>
           <Route path="/" element={<DashboardPage />} />
           <Route path="/locations" element={<LocationsPage />} />

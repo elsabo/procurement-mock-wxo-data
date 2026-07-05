@@ -16,6 +16,10 @@
   </head>
   <body>
     <div id="root"></div>
+    <!-- Separate from #root (the React mount point) — the watsonx Orchestrate
+         chat widget takes over whatever element rootElementID points at, which
+         would wipe out the React app if it were the same node. See WxoChat.tsx. -->
+    <div id="wxo-chat-root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
