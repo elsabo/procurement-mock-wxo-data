@@ -1,40 +1,51 @@
 """
 CEMEX Procurement Management System - Flask Application Factory
 """
-from flask import Flask, jsonify
+from flask import Flask, jsonify, send_from_directory
 from flask_cors import CORS
 from app.database import db, init_db
 from app.config import config
 import os
 
+# The built Carbon React SPA (frontend/dist) is served as static files by
+# this same Flask app/container — see frontend/README or PROJECT_CONTEXT.md
+# for the build step. This path exists only after `npm run build` has run
+# (the multi-stage Dockerfile does this at image build time).
+FRONTEND_DIST = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'frontend', 'dist'))
+
 
 def create_app(config_name=None):
     """
     Create and configure the Flask application
-    
+
     Args:
         config_name: Configuration name (development, production, testing)
-        
+
     Returns:
         Flask application instance
     """
-    # Create Flask app
-    app = Flask(__name__)
-    
+    # Create Flask app with the built-in static route disabled (static_folder=None).
+    # Flask would otherwise auto-register its own '/<path:filename>' rule for
+    # static_folder, which collides with the SPA catch-all below (both match
+    # the same pattern, and Flask's own registers first — every unmatched path,
+    # including valid client-side routes, would 404 there before ever reaching
+    # serve_spa). FRONTEND_DIST is served manually via send_from_directory instead.
+    app = Flask(__name__, static_folder=None)
+
     # Load configuration
     if config_name is None:
         config_name = os.getenv('FLASK_ENV', 'development')
-    
+
     # Instantiate the config class and load it
     config_instance = config[config_name]()
     app.config.from_object(config_instance)
-    
+
     # Initialize extensions
     CORS(app)
-    
+
     # Initialize database
     init_db(app)
-    
+
     # Register blueprints
     from app.routes.dashboard import dashboard_bp
     from app.routes.locations import locations_bp
@@ -48,11 +59,11 @@ def create_app(config_name=None):
     from app.routes.purchase_requests import purchase_requests_bp
     from app.routes.vouchers import vouchers_bp
     from app.routes.agreements import agreements_bp
-    from app.routes.dashboard_modals import dashboard_modals_bp
 
-    # Register dashboard first (handles root route)
+    # dashboard_bp now only owns /api/stats (its Jinja/HTMX pages were
+    # retired in favor of the SPA below)
     app.register_blueprint(dashboard_bp)
-    
+
     # Register API blueprints
     app.register_blueprint(locations_bp)
     app.register_blueprint(users_bp)
@@ -65,8 +76,7 @@ def create_app(config_name=None):
     app.register_blueprint(purchase_requests_bp)
     app.register_blueprint(vouchers_bp)
     app.register_blueprint(agreements_bp)
-    app.register_blueprint(dashboard_modals_bp)
-    
+
     # Health check endpoint
     @app.route('/health')
     def health_check():
@@ -76,8 +86,22 @@ def create_app(config_name=None):
             'service': 'CEMEX Procurement System',
             'version': '1.0.0'
         })
-    
-    
+
+    # Serve the Carbon React SPA for every non-API route. Registered last so
+    # /api/*, /health, and /assets/* (static_url_path) all resolve to their
+    # own routes first; this only catches what's left, including client-side
+    # routes like /materials on a hard refresh.
+    @app.route('/', defaults={'path': ''})
+    @app.route('/<path:path>')
+    def serve_spa(path):
+        # An unmatched /api/... path is a real 404, not a client-side route.
+        if path.startswith('api/'):
+            return jsonify({'success': False, 'error': 'Resource not found'}), 404
+        full_path = os.path.join(FRONTEND_DIST, path) if path else None
+        if full_path and os.path.isfile(full_path):
+            return send_from_directory(FRONTEND_DIST, path)
+        return send_from_directory(FRONTEND_DIST, 'index.html')
+
     # Error handlers
     @app.errorhandler(404)
     def not_found(error):
@@ -86,7 +110,7 @@ def create_app(config_name=None):
             'success': False,
             'error': 'Resource not found'
         }), 404
-    
+
     @app.errorhandler(500)
     def internal_error(error):
         """Handle 500 errors"""
@@ -94,7 +118,5 @@ def create_app(config_name=None):
             'success': False,
             'error': 'Internal server error'
         }), 500
-    
-    return app
 
-# Made with Bob
+    return app

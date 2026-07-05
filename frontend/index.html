@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Carbon's bundled @ibm/plex font-face URLs don't resolve through Vite's build;
+         load IBM Plex Sans from Google Fonts instead so Carbon's type tokens render correctly. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <title>CEMEX Procurement System</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <!-- Separate from #root (the React mount point) — the watsonx Orchestrate
+         chat widget takes over whatever element rootElementID points at, which
+         would wipe out the React app if it were the same node. See WxoChat.tsx. -->
+    <div id="wxo-chat-root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

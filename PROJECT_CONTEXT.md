@@ -1,8 +1,8 @@
 # CEMEX Procurement Management System - Project Context
 
-**Last Updated**: 2026-06-19
+**Last Updated**: 2026-07-04
 **Status**: Production Ready with Enhanced Features
-**Version**: 1.1.0
+**Version**: 1.2.0
 
 ---
 
@@ -12,7 +12,7 @@
 A procurement management system for CEMEX (Mexican building materials company) that manages vendors, materials, services, inventory, maintenance orders, purchase orders, purchase requests, vouchers, and agreements across multiple locations.
 
 ### Key Features
-- **Web Dashboard**: HTMX-powered UI with CEMEX brand styling
+- **Web Dashboard**: Carbon Design System React SPA (migrated from the original HTMX/Jinja2 dashboard)
 - **REST API**: Complete CRUD operations for 11 core entities (60+ endpoints)
 - **Purchase Request System**: Multi-vendor quote comparison and approval workflow
 - **Material Pictures**: Image URL support for materials catalog
@@ -34,9 +34,11 @@ A procurement management system for CEMEX (Mexican building materials company) t
 - **Gunicorn 21.2.0** - Production WSGI server with custom configuration
 
 ### Frontend
-- **HTMX 1.9.10** - Dynamic content loading
-- **Montserrat Font** - CEMEX brand typography
-- **Custom CSS** - CEMEX design system implementation
+- **React 19 + TypeScript** - `frontend/`, built with Vite
+- **@carbon/react** - IBM Carbon Design System component library (UI shell, DataTable, Modal, etc.)
+- **React Router** - Client-side routing (SPA; Flask serves it as static files + a catch-all route)
+- **@tanstack/react-query** - Server-state fetching, caching, and mutation invalidation
+- Flask is now a pure JSON API (`/api/*`) — the old Jinja2/HTMX dashboard (`app/templates/`, HTMX 1.9.10) was retired
 
 ### Database
 - **DB2** - Hosted on IBM Cloud TechZone
@@ -335,7 +337,9 @@ POST   /api/purchase-orders        # Create order
 PUT    /api/purchase-orders/<id>   # Update order
 DELETE /api/purchase-orders/<id>   # Delete order
 POST   /api/purchase-orders/<id>/materials # Add material to order
+DELETE /api/purchase-orders/<id>/materials/<material_id> # Remove material
 POST   /api/purchase-orders/<id>/services  # Add service to order
+DELETE /api/purchase-orders/<id>/services/<service_id> # Remove service
 ```
 
 ### Voucher Endpoints (`/api/vouchers`)
@@ -358,7 +362,9 @@ POST   /api/agreements             # Create agreement
 PUT    /api/agreements/<id>        # Update agreement
 DELETE /api/agreements/<id>        # Delete agreement
 POST   /api/agreements/<id>/materials # Add material to agreement
+DELETE /api/agreements/<id>/materials/<material_id> # Remove material
 POST   /api/agreements/<id>/services  # Add service to agreement
+DELETE /api/agreements/<id>/services/<service_id> # Remove service
 ```
 
 ### Purchase Request Endpoints (`/api/purchase-requests`) - NEW in v1.1.0
@@ -373,8 +379,12 @@ POST   /api/purchase-requests/<id>/vendors # Add vendor to request
 PUT    /api/purchase-requests/<id>/vendors/<vendor_id> # Update vendor quote
 DELETE /api/purchase-requests/<id>/vendors/<vendor_id> # Remove vendor
 GET    /api/purchase-requests/<id>/vendors # List vendors for request
+POST   /api/purchase-requests/<id>/materials # Add material to request
+DELETE /api/purchase-requests/<id>/materials/<material_id> # Remove material
+POST   /api/purchase-requests/<id>/services  # Add service to request
+DELETE /api/purchase-requests/<id>/services/<service_id> # Remove service
 POST   /api/purchase-requests/<id>/approve # Approve request
-POST   /api/purchase-requests/<id>/convert-to-po # Convert to purchase order
+POST   /api/purchase-requests/<id>/convert-to-po # Convert to purchase order (copies line items onto the new PO)
 ```
 
 **Key Features**:
@@ -399,32 +409,19 @@ GET    /api/users/<id>/purchase-requests             # User's purchase requests
 - Pagination: `?limit=20&offset=0`
 - Response includes total count for pagination UI
 
-### Dashboard Pages (HTMX)
+### Dashboard (Carbon React SPA)
+
+The Jinja2/HTMX dashboard and its `/htmx/*-table` partial endpoints were retired. Flask now only serves `/api/*` JSON plus the built SPA:
 
 ```
-GET    /                           # Dashboard home with statistics
-GET    /locations                  # Locations table view
-GET    /users                      # Users table view
-GET    /vendors                    # Vendors table view
-GET    /materials                  # Materials table view
-GET    /services                   # Services table view
-GET    /inventory                  # Inventory table view
-GET    /maintenance-orders         # Maintenance orders table view
-GET    /purchase-orders            # Purchase orders table view
-GET    /vouchers                   # Vouchers table view
-GET    /agreements                 # Agreements table view
-
-# HTMX partial endpoints (for dynamic loading)
-GET    /htmx/locations-table       # Load locations table
-GET    /htmx/users-table           # Load users table
-GET    /htmx/vendors-table         # Load vendors table
-GET    /htmx/materials-table       # Load materials table
-GET    /htmx/services-table        # Load services table
-GET    /htmx/inventory-table       # Load inventory table
-GET    /htmx/maintenance-orders-table # Load maintenance orders table
-GET    /htmx/purchase-orders-table # Load purchase orders table
-GET    /htmx/vouchers-table        # Load vouchers table
-GET    /htmx/agreements-table      # Load agreements table
+GET    /*                          # Any non-API path serves the SPA's index.html
+                                    # (React Router handles /, /locations, /users,
+                                    # /vendors, /materials, /services, /inventory,
+                                    # /maintenance-orders, /purchase-orders,
+                                    # /purchase-requests, /vouchers, /agreements
+                                    # entirely client-side — see app/__init__.py's
+                                    # serve_spa catch-all route)
+GET    /assets/*                   # Vite-built JS/CSS bundles (frontend/dist)
 ```
 
 ---
@@ -513,8 +510,8 @@ cemex-procurement-db/
 │   │   ├── purchase_order.py
 │   │   ├── voucher.py
 │   │   └── agreement.py
-│   ├── routes/                  # API blueprints
-│   │   ├── dashboard.py         # Dashboard & HTMX routes
+│   ├── routes/                  # /api/* JSON blueprints (dashboard.py now only owns /api/stats)
+│   │   ├── dashboard.py
 │   │   ├── locations.py
 │   │   ├── users.py
 │   │   ├── vendors.py
@@ -525,24 +522,18 @@ cemex-procurement-db/
 │   │   ├── purchase_orders.py
 │   │   ├── vouchers.py
 │   │   └── agreements.py
-│   ├── templates/               # Jinja2 templates
-│   │   ├── base.html           # Base template with CEMEX styling
-│   │   └── dashboard/          # Dashboard pages
-│   │       ├── index.html      # Home page
-│   │       ├── locations.html
-│   │       ├── users.html
-│   │       ├── vendors.html
-│   │       ├── materials.html
-│   │       ├── services.html
-│   │       ├── inventory.html
-│   │       ├── maintenance_orders.html
-│   │       ├── purchase_orders.html
-│   │       ├── vouchers.html
-│   │       ├── agreements.html
-│   │       └── partials/       # HTMX table partials
 │   └── utils/
 │       ├── qr_generator.py     # QR code generation
 │       └── validators.py       # Input validation
+├── frontend/                    # Carbon React SPA (Vite + TypeScript)
+│   ├── src/
+│   │   ├── api/                 # Fetch client + per-entity react-query hooks
+│   │   ├── components/          # DataTablePage, EntityModal, RelationManager, StatusTag
+│   │   ├── pages/                # One page per entity + DashboardPage
+│   │   ├── App.tsx              # Carbon UI shell (Header/SideNav) + routes
+│   │   └── main.tsx
+│   ├── dist/                     # Build output — copied into the Docker image, not committed
+│   └── package.json
 ├── database/
 │   ├── init_mysql_lowercase.sql # MySQL schema with sample data
 │   └── migrations/              # Database migration scripts
@@ -557,7 +548,7 @@ cemex-procurement-db/
 │   ├── QUICK_START_CODE_ENGINE.md
 │   └── PODMAN_IBM_CR_FIX.md
 ├── mcp # MCP Server for Watsonx Orchestrate                  
-├── Dockerfile                  # Container definition
+├── Dockerfile                  # Multi-stage: Node builds frontend/, then Python runtime image
 ├── .dockerignore               # Container exclusions
 ├── requirements.txt            # Python dependencies
 ├── run.py                      # Application entry point
@@ -569,7 +560,9 @@ cemex-procurement-db/
 
 ---
 
-## 🎨 CEMEX Design System
+## 🎨 CEMEX Design System (superseded by Carbon)
+
+The dashboard's visual design is now IBM Carbon (`@carbon/react`, `g10` theme) rather than this hand-rolled CEMEX CSS. Kept below for historical reference — useful if a future custom Carbon theme should reintroduce CEMEX brand colors.
 
 ### Brand Colors
 - **Primary Blue**: `#003D7A` (headers, text, borders)
@@ -618,19 +611,25 @@ CEMEX Style Guide: https://cemex.design/styleguide/summary
 ## 🔄 Development Workflow
 
 ### Local Development
+
+**Backend**:
 1. Clone repository
 2. Create virtual environment: `python -m venv .venv`
 3. Activate: `source .venv/bin/activate`
 4. Install dependencies: `pip install -r requirements.txt`
 5. Configure `.env` with database credentials
 6. Initialize database: `mysql < database/init_mysql_lowercase.sql`
-7. Run: `python run.py`
-8. Access dashboard: `http://localhost:8080`
+7. Run: `python run.py` (serves `/api/*` on `http://localhost:8080`)
+
+**Frontend** (separate terminal, for live-reload development):
+1. `cd frontend && npm install`
+2. `npm run dev` — Vite dev server on `http://localhost:5173`, proxying `/api` and `/health` to the Flask server above (see `frontend/vite.config.ts`)
+3. For a production-equivalent single-server check: `npm run build`, then hit `http://localhost:8080/` (Flask serves `frontend/dist` directly — no separate frontend server needed)
 
 ### Container Testing
-1. Build: `podman build -t cemex-procurement:latest .`
-2. Test: `./test-dashboard-container.sh`
-3. Verify all endpoints and styling
+1. Build: `podman build -t cemex-procurement:latest .` (multi-stage: builds `frontend/` with Node, then the Python runtime)
+2. Test: `./test-container.sh`
+3. Verify `/health`, `/api/*`, and that `/` and deep routes (e.g. `/materials`) serve the SPA
 
 ### Deployment
 1. Update version in code if needed
@@ -650,6 +649,15 @@ CEMEX Style Guide: https://cemex.design/styleguide/summary
 
 ### Known Issues
 - None currently
+
+### Recent Enhancements (v1.2.0 - 2026-07-04)
+
+#### 0. Carbon React SPA Migration
+- Replaced the Jinja2/HTMX dashboard with a Carbon Design System React SPA (`frontend/`, Vite + TypeScript + `@carbon/react` + React Router + `@tanstack/react-query`)
+- Flask is now a pure JSON API; `app/__init__.py` serves the built SPA as static files with a catch-all route for client-side routing
+- Closed several relation-management gaps that previously only existed as HTML-fragment HTMX routes: JSON add/remove endpoints for maintenance-order materials, purchase-order materials/services, agreement materials/services, and purchase-request vendors/materials/services
+- Fixed `convert-to-po` to actually copy the purchase request's line items onto the new purchase order (previously a no-op, per a TODO comment in the old code)
+- `Dockerfile` is now multi-stage (Node build → Python runtime); `deploy-code-engine.sh` required no changes
 
 ### Recent Enhancements (v1.1.0 - 2026-06-19)
 
@@ -674,7 +682,6 @@ CEMEX Style Guide: https://cemex.design/styleguide/summary
 
 ### Future Enhancements
 - Task 2: Generate more sample data via API payloads (pending)
-- Dashboard integration for purchase requests
 - User authentication and authorization
 - File upload for materials/services
 - Advanced reporting and analytics

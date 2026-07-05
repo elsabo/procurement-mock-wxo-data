@@ -243,6 +243,176 @@ def delete_agreement(agreement_id):
         }), 500
 
 
+@agreements_bp.route('/<int:agreement_id>/materials', methods=['POST'])
+def add_agreement_material(agreement_id):
+    """Link a material to an agreement"""
+    try:
+        agreement = Agreement.query.get(agreement_id)
+        if not agreement:
+            return jsonify({
+                'success': False,
+                'error': 'Agreement not found'
+            }), 404
+
+        data = request.get_json()
+        if not data or 'material_id' not in data:
+            return jsonify({
+                'success': False,
+                'error': 'material_id is required'
+            }), 400
+
+        material = Material.query.get(data['material_id'])
+        if not material:
+            return jsonify({
+                'success': False,
+                'error': 'Material not found'
+            }), 404
+
+        existing_ids = [am.material_id for am in agreement.agreement_materials]
+        if data['material_id'] in existing_ids:
+            return jsonify({
+                'success': False,
+                'error': 'Material already linked to this agreement'
+            }), 400
+
+        agreement_material = AgreementMaterial(
+            agreement_id=agreement_id,
+            material_id=data['material_id']
+        )
+        db.session.add(agreement_material)
+        db.session.commit()
+
+        return jsonify({
+            'success': True,
+            'data': agreement.to_dict(),
+            'message': 'Material linked to agreement'
+        }), 201
+
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+
+@agreements_bp.route('/<int:agreement_id>/materials/<int:material_id>', methods=['DELETE'])
+def remove_agreement_material(agreement_id, material_id):
+    """Unlink a material from an agreement"""
+    try:
+        agreement_material = AgreementMaterial.query.filter_by(
+            agreement_id=agreement_id, material_id=material_id
+        ).first()
+
+        if not agreement_material:
+            return jsonify({
+                'success': False,
+                'error': 'Material is not linked to this agreement'
+            }), 404
+
+        db.session.delete(agreement_material)
+        db.session.commit()
+
+        agreement = Agreement.query.get(agreement_id)
+        return jsonify({
+            'success': True,
+            'data': agreement.to_dict(),
+            'message': 'Material unlinked from agreement'
+        }), 200
+
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+
+@agreements_bp.route('/<int:agreement_id>/services', methods=['POST'])
+def add_agreement_service(agreement_id):
+    """Link a service to an agreement"""
+    try:
+        agreement = Agreement.query.get(agreement_id)
+        if not agreement:
+            return jsonify({
+                'success': False,
+                'error': 'Agreement not found'
+            }), 404
+
+        data = request.get_json()
+        if not data or 'service_id' not in data:
+            return jsonify({
+                'success': False,
+                'error': 'service_id is required'
+            }), 400
+
+        service = Service.query.get(data['service_id'])
+        if not service:
+            return jsonify({
+                'success': False,
+                'error': 'Service not found'
+            }), 404
+
+        existing_ids = [as_.service_id for as_ in agreement.agreement_services]
+        if data['service_id'] in existing_ids:
+            return jsonify({
+                'success': False,
+                'error': 'Service already linked to this agreement'
+            }), 400
+
+        agreement_service = AgreementService(
+            agreement_id=agreement_id,
+            service_id=data['service_id']
+        )
+        db.session.add(agreement_service)
+        db.session.commit()
+
+        return jsonify({
+            'success': True,
+            'data': agreement.to_dict(),
+            'message': 'Service linked to agreement'
+        }), 201
+
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+
+@agreements_bp.route('/<int:agreement_id>/services/<int:service_id>', methods=['DELETE'])
+def remove_agreement_service(agreement_id, service_id):
+    """Unlink a service from an agreement"""
+    try:
+        agreement_service = AgreementService.query.filter_by(
+            agreement_id=agreement_id, service_id=service_id
+        ).first()
+
+        if not agreement_service:
+            return jsonify({
+                'success': False,
+                'error': 'Service is not linked to this agreement'
+            }), 404
+
+        db.session.delete(agreement_service)
+        db.session.commit()
+
+        agreement = Agreement.query.get(agreement_id)
+        return jsonify({
+            'success': True,
+            'data': agreement.to_dict(),
+            'message': 'Service unlinked from agreement'
+        }), 200
+
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+
 @agreements_bp.route('/active', methods=['GET'])
 def get_active_agreements():
     """Get all active agreements"""
