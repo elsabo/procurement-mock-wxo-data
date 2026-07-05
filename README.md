@@ -420,11 +420,12 @@ curl -X POST http://localhost:8080/api/transactions/purchase-orders/materials \
 
 ## 🗄 Database Schema
 
-The system uses 17 tables with the following relationships:
+The system uses 18 tables with the following relationships:
 
 ### Core Tables
 - `location` - Offices and plants
-- `user` - System users
+- `user` - System users (now includes a `salt` column — see "Authentication (in progress)" below)
+- `apikeys` - **NEW**, schema-only groundwork for upcoming JWT/API-key auth (`feature/jwt`); no model or route uses it yet
 - `vendor` - Suppliers
 - `materials` - Product catalog
 - `services` - Service catalog
@@ -433,6 +434,14 @@ The system uses 17 tables with the following relationships:
 - `purchaseorders` - Purchase requests
 - `vouchers` - Inventory vouchers
 - `agreements` - Contracts
+
+### 🔐 Authentication (in progress)
+
+`database/init_db2.sql` has two schema changes ahead of actual auth implementation:
+- `users.salt` (`VARCHAR(32) NOT NULL`) — per-user salt, ahead of password/JWT support
+- `apikeys` table (`apikey_id`, `name`, `apikey`, `expiration_date`, `created_at`, `updated_at`) — standalone for now, no FK to `users` yet
+
+No models, routes, or middleware implement authentication yet — this is schema-only groundwork on `feature/jwt`.
 
 ### Junction Tables
 - `servicevendor` - Service-Vendor relationships
@@ -515,7 +524,7 @@ Import the API endpoints and test interactively.
 
 - **Total Lines of Code**: ~4,500+
 - **API Endpoints**: 100+
-- **Database Tables**: 17
+- **Database Tables**: 18
 - **Entities**: 10
 - **Transaction Endpoints**: 7
 - **Development Time**: Completed in single session
@@ -524,7 +533,7 @@ Import the API endpoints and test interactively.
 
 This is a demo project for CEMEX. For production use:
 
-1. Add authentication/authorization
+1. Add authentication/authorization (schema groundwork started — `users.salt`, `apikeys` table; no application code yet)
 2. Implement comprehensive testing
 3. Add API rate limiting
 4. Enhance error handling

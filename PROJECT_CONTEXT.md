@@ -1,8 +1,8 @@
 # CEMEX Procurement Management System - Project Context
 
-**Last Updated**: 2026-07-04
+**Last Updated**: 2026-07-05
 **Status**: Production Ready with Enhanced Features
-**Version**: 1.2.0
+**Version**: 1.3.0
 
 ---
 
@@ -12,7 +12,8 @@
 A procurement management system for CEMEX (Mexican building materials company) that manages vendors, materials, services, inventory, maintenance orders, purchase orders, purchase requests, vouchers, and agreements across multiple locations.
 
 ### Key Features
-- **Web Dashboard**: Carbon Design System React SPA (migrated from the original HTMX/Jinja2 dashboard)
+- **Web Dashboard**: Carbon Design System React SPA (migrated from the original HTMX/Jinja2 dashboard), full create/edit/delete on every entity
+- **Embedded AI Chat**: watsonx Orchestrate web chat widget
 - **REST API**: Complete CRUD operations for 11 core entities (60+ endpoints)
 - **Purchase Request System**: Multi-vendor quote comparison and approval workflow
 - **Material Pictures**: Image URL support for materials catalog
@@ -38,6 +39,7 @@ A procurement management system for CEMEX (Mexican building materials company) t
 - **@carbon/react** - IBM Carbon Design System component library (UI shell, DataTable, Modal, etc.)
 - **React Router** - Client-side routing (SPA; Flask serves it as static files + a catch-all route)
 - **@tanstack/react-query** - Server-state fetching, caching, and mutation invalidation
+- **watsonx Orchestrate web chat** - Embedded assistant widget (`frontend/src/components/WxoChat.tsx`), mounted into its own DOM node separate from the React root
 - Flask is now a pure JSON API (`/api/*`) — the old Jinja2/HTMX dashboard (`app/templates/`, HTMX 1.9.10) was retired
 
 ### Database
@@ -80,8 +82,9 @@ A procurement management system for CEMEX (Mexican building materials company) t
 
 **Fields**:
 - `user_id` (PK)
-- `name`, `role`
+- `name`, `email`, `role`
 - `manager_id` (FK → User), `location_id` (FK → Location)
+- `salt` (NEW, in progress — see the "Authentication (in progress)" section below)
 - `created_at`, `updated_at`
 
 **Relationships**: Manager (self-referential), Location, Maintenance Orders, Purchase Orders, Purchase Requests, Vouchers
@@ -224,6 +227,17 @@ A procurement management system for CEMEX (Mexican building materials company) t
 - Quote status tracking (Pending, Received, Selected, Declined)
 - Approval workflow
 - Automatic conversion to Purchase Order with selected vendor
+
+---
+
+## 🔐 Authentication (in progress)
+
+**Status**: Database schema groundwork only — `feature/jwt` branch. No application code (models/routes) implements this yet; nothing below is reachable via the API.
+
+- **`users.salt`** (NEW): per-user salt column, `VARCHAR(32) NOT NULL`, added ahead of password/JWT support.
+- **`apikeys` table** (NEW): standalone table, not yet linked to `users` by a foreign key.
+  - `apikey_id` (PK), `name`, `apikey`, `expiration_date`, `created_at`, `updated_at`
+- See `database/init_db2.sql` for the current source of truth — this section will need another pass once the corresponding SQLAlchemy models, auth routes, and JWT issuance/validation logic land.
 
 ---
 
@@ -650,6 +664,22 @@ CEMEX Style Guide: https://cemex.design/styleguide/summary
 ### Known Issues
 - None currently
 
+### Recent Enhancements (v1.3.0 - 2026-07-05)
+
+#### 0. Authentication groundwork (schema only, `feature/jwt`)
+- Added `apikeys` table (`database/init_db2.sql`) — not yet wired to any model/route
+- Added `users.salt` column, ahead of password/JWT support
+- No application-level auth exists yet — see the "Authentication (in progress)" section above
+
+#### 1. Carbon SPA — Purchase Requests, layout, and full CRUD follow-ups
+- Vendor quote fields (status/amount/date/notes) are now editable inline on the Purchase Request detail modal, per-row Save (previously add/remove-only)
+- Every entity page gained an "Add new" action — full create support across all 11 entities, not just view/edit/delete
+- Fixed several `undefined`-array crashes: `Agreement`, `MaintenanceOrder`, `PurchaseOrder`, and `PurchaseRequest` `to_dict()` now always return `[]` instead of omitting empty relation keys entirely
+- Fixed a field-name mismatch on Purchase Request line items (`material_name`/`service_name`, not `short_description`)
+- RelationManager's "select to add…" control is wider and opens upward (`direction="top"`) so it isn't clipped at the bottom of long modals; `EntityModal` scrolls properly (`hasScrollingContent`) for the same reason
+- `Content`'s left margin now tracks the side nav's expanded/collapsed state directly, instead of relying on Carbon's `isPersistent`, which only pushes content above the 1056px breakpoint — below that the nav was floating over content without resizing it
+- Added the embedded watsonx Orchestrate web chat widget (`frontend/src/components/WxoChat.tsx`), mounted in its own DOM node (`#wxo-chat-root`, separate from React's `#root`) so the widget doesn't clobber the SPA
+
 ### Recent Enhancements (v1.2.0 - 2026-07-04)
 
 #### 0. Carbon React SPA Migration
@@ -682,7 +712,7 @@ CEMEX Style Guide: https://cemex.design/styleguide/summary
 
 ### Future Enhancements
 - Task 2: Generate more sample data via API payloads (pending)
-- User authentication and authorization
+- User authentication and authorization (schema groundwork started — see the "Authentication (in progress)" section above)
 - File upload for materials/services
 - Advanced reporting and analytics
 - Email notifications for low stock and approvals
