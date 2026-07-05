@@ -28,7 +28,7 @@ def init_db(app):
         from app.models import (
             user, vendor, material, service, inventory,
             location, maintenance_order, purchase_order,
-            voucher, agreement
+            voucher, agreement, apikey
         )
         
         # Tables are created manually via init_mysql.sql

@@ -5,6 +5,7 @@ from flask import Flask, jsonify, send_from_directory
 from flask_cors import CORS
 from app.database import db, init_db
 from app.config import config
+from app.auth.guard import authenticate_request
 import os
 
 # The built Carbon React SPA (frontend/dist) is served as static files by
@@ -59,6 +60,8 @@ def create_app(config_name=None):
     from app.routes.purchase_requests import purchase_requests_bp
     from app.routes.vouchers import vouchers_bp
     from app.routes.agreements import agreements_bp
+    from app.routes.auth import auth_bp
+    from app.routes.apikeys import apikeys_bp
 
     # dashboard_bp now only owns /api/stats (its Jinja/HTMX pages were
     # retired in favor of the SPA below)
@@ -76,6 +79,41 @@ def create_app(config_name=None):
     app.register_blueprint(purchase_requests_bp)
     app.register_blueprint(vouchers_bp)
     app.register_blueprint(agreements_bp)
+
+    # Auth: /api/auth/login issues JWTs; /api/apikeys manages service API
+    # keys. Neither is mirrored under /api/v2 — login must stay reachable
+    # without a token, and apikeys aren't part of "the existing API".
+    app.register_blueprint(auth_bp)
+    app.register_blueprint(apikeys_bp)
+
+    # /api/v2/* mirrors every existing entity blueprint above behind auth
+    # (JWT or API key — see app/auth/guard.py). Each blueprint is registered
+    # a second time with an overriding url_prefix and a distinct name, so the
+    # exact same view functions serve both the open /api/* routes and the
+    # gated /api/v2/* routes — no route logic is duplicated, and the
+    # original /api/* routes (used today by mcp_server) are completely
+    # unaffected.
+    v2_blueprints = [
+        (locations_bp, '/locations'),
+        (users_bp, '/users'),
+        (vendors_bp, '/vendors'),
+        (materials_bp, '/materials'),
+        (inventory_bp, '/inventory'),
+        (services_bp, '/services'),
+        (maintenance_orders_bp, '/maintenance-orders'),
+        (purchase_orders_bp, '/purchase-orders'),
+        (purchase_requests_bp, '/purchase-requests'),
+        (vouchers_bp, '/vouchers'),
+        (agreements_bp, '/agreements'),
+        (dashboard_bp, ''),  # dashboard_bp's own route is the absolute
+                             # path '/api/stats', so this mirror lands at
+                             # /api/v2/api/stats — still gated, just not
+                             # perfectly pretty.
+    ]
+    for bp, path in v2_blueprints:
+        app.register_blueprint(bp, url_prefix=f'/api/v2{path}', name=f'{bp.name}_v2')
+
+    app.before_request(authenticate_request)
 
     # Health check endpoint
     @app.route('/health')

@@ -5,17 +5,20 @@ from datetime import datetime
 from sqlalchemy import String, Integer, ForeignKey, DateTime
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database import db
+from app.auth.security import hash_password, verify_password
 
 
 class User(db.Model):
     """User model for system users"""
-    
+
     __tablename__ = 'users'
-    
+
     user_id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     email: Mapped[str | None] = mapped_column(String(100), nullable=True)
     role: Mapped[str] = mapped_column(String(50), nullable=False)
+    salt: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    upassword: Mapped[str | None] = mapped_column(String(512), nullable=True)
     manager_id: Mapped[int | None] = mapped_column(
         Integer,
         ForeignKey('users.user_id', ondelete='SET NULL'),
@@ -78,6 +81,16 @@ class User(db.Model):
         foreign_keys="PurchaseRequest.requestor_id"
     )
     
+    def set_password(self, raw_password: str) -> None:
+        """Hash and store a new password, generating a fresh salt."""
+        self.upassword, self.salt = hash_password(raw_password)
+
+    def check_password(self, raw_password: str) -> bool:
+        """Verify a plaintext password against the stored salt + hash."""
+        if not self.salt or not self.upassword:
+            return False
+        return verify_password(raw_password, self.salt, self.upassword)
+
     def to_dict(self, include_location=True):
         """Convert model to dictionary"""
         data = {

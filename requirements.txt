@@ -17,6 +17,10 @@ Pillow==10.1.0
 python-dotenv==1.0.0
 python-dateutil==2.8.2
 
+# Authentication - JWT (RS256) and API keys
+PyJWT==2.13.0
+cryptography==49.0.0
+
 # Production Server
 gunicorn==21.2.0
 

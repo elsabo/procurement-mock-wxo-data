@@ -21,6 +21,7 @@ from app.models.purchase_request import (
 )
 from app.models.voucher import Voucher
 from app.models.agreement import Agreement, AgreementMaterial, AgreementService
+from app.models.apikey import ApiKey
 
 __all__ = [
     'Location',
@@ -43,7 +44,8 @@ __all__ = [
     'Voucher',
     'Agreement',
     'AgreementMaterial',
-    'AgreementService'
+    'AgreementService',
+    'ApiKey'
 ]
 
 # Made with Bob

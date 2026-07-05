@@ -82,8 +82,8 @@ CREATE TABLE users (
     location_id INTEGER NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT TIMESTAMP,
-    salt VARCHAR(32) NOT NULL,
-
+    salt VARCHAR(128),
+    upassword VARCHAR(512),
     PRIMARY KEY (user_id),
     FOREIGN KEY (manager_id) REFERENCES users(user_id) ON DELETE SET NULL,
     FOREIGN KEY (location_id) REFERENCES location(location_id) ON DELETE RESTRICT
