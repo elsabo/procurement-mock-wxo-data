@@ -32,6 +32,7 @@ DROP TABLE IF EXISTS materials;
 DROP TABLE IF EXISTS vendor;
 DROP TABLE IF EXISTS user;
 DROP TABLE IF EXISTS users;
+DROP TABLE IF EXISTS apikeys;
 
 DROP TABLE IF EXISTS location;
 
@@ -40,6 +41,17 @@ DROP TABLE IF EXISTS location;
 -- ============================================================================
 -- Core Entities
 -- ============================================================================
+
+-- APIKEY Table
+CREATE TABLE apikeys (
+    apikey_id INTEGER NOT NULL GENERATED ALWAYS AS IDENTITY (START WITH 1 INCREMENT BY 1),
+    name VARCHAR(100) NOT NULL,
+    apikey VARCHAR(128),
+    expiration_date DATE,
+    created_at TIMESTAMP DEFAULT CURRENT TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT TIMESTAMP,
+    PRIMARY KEY (apikey_id)
+);
 
 -- Location Table (Plants and Offices)
 CREATE TABLE location (
@@ -70,6 +82,8 @@ CREATE TABLE users (
     location_id INTEGER NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT TIMESTAMP,
+    salt VARCHAR(32) NOT NULL,
+
     PRIMARY KEY (user_id),
     FOREIGN KEY (manager_id) REFERENCES users(user_id) ON DELETE SET NULL,
     FOREIGN KEY (location_id) REFERENCES location(location_id) ON DELETE RESTRICT
