@@ -113,7 +113,4 @@ bob/
 Thumbs.db
 .DS_Store
 
-# Made with Bob
-
-# Claude Code local settings (contains personal auth tokens)
-.claude/settings.local.json
+# Built by Sabo with the help of Bob 

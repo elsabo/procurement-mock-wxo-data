@@ -1,8 +1,8 @@
 # CEMEX Procurement Management System - Project Context
 
-**Last Updated**: 2026-07-05
+**Last Updated**: 2026-07-06
 **Status**: Production Ready with Enhanced Features
-**Version**: 1.3.0
+**Version**: 1.4.0
 
 ---
 
@@ -12,8 +12,9 @@
 A procurement management system for CEMEX (Mexican building materials company) that manages vendors, materials, services, inventory, maintenance orders, purchase orders, purchase requests, vouchers, and agreements across multiple locations.
 
 ### Key Features
-- **Web Dashboard**: Carbon Design System React SPA (migrated from the original HTMX/Jinja2 dashboard), full create/edit/delete on every entity
-- **Embedded AI Chat**: watsonx Orchestrate web chat widget
+- **Web Dashboard**: Carbon Design System React SPA (migrated from the original HTMX/Jinja2 dashboard), full create/edit/delete on every entity, Carbon UI Shell (Header with Navigation + Actions + SideNav, CEMEX-branded)
+- **Authentication**: JWT (RS256) login + API keys, gating an authenticated `/api/v2/*` mirror of the entire API
+- **Embedded AI Chat**: watsonx Orchestrate web chat widget, authenticated with the logged-in user's JWT
 - **REST API**: Complete CRUD operations for 11 core entities (60+ endpoints)
 - **Purchase Request System**: Multi-vendor quote comparison and approval workflow
 - **Material Pictures**: Image URL support for materials catalog
@@ -33,14 +34,17 @@ A procurement management system for CEMEX (Mexican building materials company) t
 - **PyMySQL** - MySQL database connector
 - **Flask-CORS** - Cross-origin resource sharing
 - **Gunicorn 21.2.0** - Production WSGI server with custom configuration
+- **PyJWT 2.13.0 + cryptography 49.0.0** - JWT (RS256) issuance/verification for `/api/auth/login` and the `/api/v2/*` auth gate
 
 ### Frontend
 - **React 19 + TypeScript** - `frontend/`, built with Vite
-- **@carbon/react** - IBM Carbon Design System component library (UI shell, DataTable, Modal, etc.)
+- **@carbon/react** - IBM Carbon Design System component library (UI Shell with Header/Navigation/Actions/SideNav, DataTable, Modal, etc.)
 - **React Router** - Client-side routing (SPA; Flask serves it as static files + a catch-all route)
 - **@tanstack/react-query** - Server-state fetching, caching, and mutation invalidation
-- **watsonx Orchestrate web chat** - Embedded assistant widget (`frontend/src/components/WxoChat.tsx`), mounted into its own DOM node separate from the React root
-- Flask is now a pure JSON API (`/api/*`) — the old Jinja2/HTMX dashboard (`app/templates/`, HTMX 1.9.10) was retired
+- **watsonx Orchestrate web chat** - Embedded assistant widget (`frontend/src/components/WxoChat.tsx`), mounted into its own DOM node separate from the React root, configured with the logged-in user's JWT
+- **AuthContext** (`frontend/src/auth/AuthContext.tsx`) - holds the JWT + user profile in `localStorage`, gates the whole app behind a Login page, and auto-logs-out on a `401`
+- Per-component SCSS files colocated next to their `.tsx` (e.g. `App.scss`), scoped with a dedicated class per component rather than fighting Carbon's global classes directly
+- Flask is now a pure JSON API (`/api/*` + authenticated `/api/v2/*`) — the old Jinja2/HTMX dashboard (`app/templates/`, HTMX 1.9.10) was retired
 
 ### Database
 - **DB2** - Hosted on IBM Cloud TechZone
@@ -84,7 +88,7 @@ A procurement management system for CEMEX (Mexican building materials company) t
 - `user_id` (PK)
 - `name`, `email`, `role`
 - `manager_id` (FK → User), `location_id` (FK → Location)
-- `salt` (NEW, in progress — see the "Authentication (in progress)" section below)
+- `salt`, `upassword` (password hash) — see the "Authentication" section below
 - `created_at`, `updated_at`
 
 **Relationships**: Manager (self-referential), Location, Maintenance Orders, Purchase Orders, Purchase Requests, Vouchers
@@ -230,18 +234,36 @@ A procurement management system for CEMEX (Mexican building materials company) t
 
 ---
 
-## 🔐 Authentication (in progress)
+## 🔐 Authentication
 
-**Status**: Database schema groundwork only — `feature/jwt` branch. No application code (models/routes) implements this yet; nothing below is reachable via the API.
+**Status**: Fully implemented. See `app/auth/` (security, JWT, API-key validation, the `/api/v2` gate), `app/routes/auth.py`, `app/routes/apikeys.py`, `app/models/apikey.py`.
 
-- **`users.salt`** (NEW): per-user salt column, `VARCHAR(32) NOT NULL`, added ahead of password/JWT support.
-- **`apikeys` table** (NEW): standalone table, not yet linked to `users` by a foreign key.
-  - `apikey_id` (PK), `name`, `apikey`, `expiration_date`, `created_at`, `updated_at`
-- See `database/init_db2.sql` for the current source of truth — this section will need another pass once the corresponding SQLAlchemy models, auth routes, and JWT issuance/validation logic land.
+### JWT login — `POST /api/auth/login`
+- Body: `{"email": "...", "password": "..."}`
+- If the matched user has no password set yet (`salt`/`upassword` both empty), the submitted password is adopted as theirs — hashed with PBKDF2-HMAC-SHA256 (200k iterations, `app/auth/security.py`) using a fresh random salt, no separate signup step. Otherwise the password is verified against the stored hash.
+- Wrong email/password → `401` with a generic "Invalid credentials" message (no user enumeration).
+- On success, returns a JWT signed with `app/secrets/private.pem` (RS256, 4096-bit key; verified with `app/secrets/public.pem`) embedding `user_id`, `name`, `email`, `role`, `location_id`, `manager_id`. Default expiry 8h (`JWT_EXPIRES_SECONDS` env override).
+- This endpoint is intentionally **not** behind `/api/v2` — it has to be reachable without a token already.
+
+### API keys — `/api/apikeys`
+- Full CRUD (`GET`, `GET /<id>`, `POST`, `PUT /<id>`, `DELETE /<id>`) plus `POST /api/apikeys/validate` (accepts `{"apikey": "..."}` or an `X-API-Key` header, always returns `200` with `{"valid": true|false}` — validity, not access control, is its job).
+- `POST` generates the actual secret server-side (`secrets.token_urlsafe(48)`) and returns it in full exactly once, in the create response; every later `GET` masks it to `...last4`.
+- A null/empty `expiration_date` means the key never expires.
+- Not tied to a specific user — a bare service-level credential (e.g. for `mcp_server` or scripts). Requests authenticated this way have no `g.current_user`.
+
+### `/api/v2/*` — the authenticated mirror
+- Every entity blueprint (all 11 + `/stats`) is registered a **second time** under `/api/v2/...`, reusing the exact same view functions — `app.register_blueprint(bp, url_prefix='/api/v2/...', name='<name>_v2')` in `app/__init__.py`. No route logic is duplicated.
+- A single global `before_request` hook (`app/auth/guard.py::authenticate_request`) gates only paths starting with `/api/v2/`, requiring `Authorization: Bearer <jwt>` or `X-API-Key: <key>`; anything invalid/missing gets a `401` in the standard `{success: false, error: ...}` envelope.
+- The original `/api/*` routes are **completely untouched and still unauthenticated** — deliberate: `mcp_server` and any other existing consumer keep working against `/api/*` unchanged while the Carbon SPA (the first real `/api/v2` consumer) migrates over. `/api/*` is expected to be deprecated once every consumer has moved to `/api/v2`, not before.
+- The Carbon SPA (`frontend/src/api/client.ts`) calls `/api/v2/*` exclusively, attaching the JWT from `localStorage`; a `401` triggers an automatic client-side logout (`frontend/src/auth/AuthContext.tsx`).
+
+### Schema
+- `users.salt VARCHAR(128)`, `users.upassword VARCHAR(512)` — both nullable, empty until first login.
+- `apikeys` table: `apikey_id` (PK), `name`, `apikey`, `expiration_date`, `created_at`, `updated_at`.
 
 ---
 
-## 🔌 API Endpoints (60+ Total)
+## 🔌 API Endpoints (70+ Total, including the authenticated `/api/v2` mirror)
 
 ### Base URL
 - **Local**: `http://localhost:8080`
@@ -262,6 +284,21 @@ GET /api/stats
 ```
 **Purpose**: Real-time system metrics for dashboard  
 **Response**: Counts for all entities, active items, low stock alerts
+
+### Authentication Endpoints
+
+```
+POST   /api/auth/login             # {email, password} -> JWT + user profile (bootstraps password on first use)
+
+GET    /api/apikeys                # List API keys (values masked)
+GET    /api/apikeys/<id>           # Get one (masked)
+POST   /api/apikeys                # Create -> {name, expiration_date?}; raw key returned once
+PUT    /api/apikeys/<id>           # Update name/expiration_date
+DELETE /api/apikeys/<id>
+POST   /api/apikeys/validate       # {apikey} or X-API-Key header -> {valid: bool}
+```
+
+Every entity route below also exists under `/api/v2/...` (identical paths/behavior, same handlers), requiring `Authorization: Bearer <jwt>` or `X-API-Key: <key>` — see the "Authentication" section above.
 
 ### Location Endpoints (`/api/locations`)
 
@@ -664,12 +701,30 @@ CEMEX Style Guide: https://cemex.design/styleguide/summary
 ### Known Issues
 - None currently
 
+### Recent Enhancements (v1.4.0 - 2026-07-06)
+
+#### 0. Authentication — JWT + API keys, `/api/v2` (completes the v1.3.0 groundwork)
+- Implemented the JWT login (`POST /api/auth/login`, RS256, first-login password bootstrap) and API-key CRUD + validation (`/api/apikeys`) described in the "Authentication" section above — the schema groundwork from v1.3.0 is now fully wired up
+- Every entity blueprint (+ `/stats`) is mirrored under `/api/v2/...` behind a global auth gate, reusing the exact same view functions as the untouched, still-unauthenticated `/api/*` routes (so `mcp_server` needs zero changes)
+- Fixed `dashboard_bp`'s route to be relative to a proper `/api` blueprint prefix (was an absolute `/api/stats` route with an empty prefix), so its `/api/v2` mirror resolves to a clean `/api/v2/stats` instead of a doubled-up path
+
+#### 1. Carbon UI Shell — Navigation, Actions, Login
+- Upgraded `App.tsx`'s Header from a bare `Header`/`HeaderMenuButton`/`HeaderName` to Carbon's full "Header with Navigation, Actions and Side Nav" composition: `HeaderNavigation` (Dashboard), `HeaderGlobalBar` → `HeaderGlobalAction` (user avatar) → `HeaderPanel` showing the logged-in user's name/role/email and a Log out button
+- Added a real Login page (`frontend/src/pages/LoginPage.tsx`) and route-guarding: unauthenticated visitors see only the Login page, no Header/SideNav shell
+- The SPA now calls `/api/v2/*` exclusively (see the "Authentication" section above) instead of the open `/api/*`, making it the first authenticated API consumer
+- The watsonx Orchestrate chat widget now receives the logged-in user's JWT (`wxOConfiguration.token`), sourced from `AuthContext`
+- SideNav is CEMEX-branded (`#003d7a` background, `frontend/src/App.scss`) — first use of the new per-component-SCSS convention; entity links also gained icons for rail/collapsed mode (`frontend/src/nav.ts`)
+
+#### 2. Housekeeping
+- `test_all_api_endpoints.py` extended with a new "Authentication & API Key Endpoints" section (16 tests: login bootstrap, wrong password, `/api/v2` with/without valid JWT and API key, full apikeys CRUD + validate) — 86/86 passing
+- Every `# Made with Bob` footer comment across the codebase (35 Python/shell files + both `database/*.sql` files) now reads `# Built by Sabo with the help of Bob `
+
 ### Recent Enhancements (v1.3.0 - 2026-07-05)
 
 #### 0. Authentication groundwork (schema only, `feature/jwt`)
 - Added `apikeys` table (`database/init_db2.sql`) — not yet wired to any model/route
 - Added `users.salt` column, ahead of password/JWT support
-- No application-level auth exists yet — see the "Authentication (in progress)" section above
+- No application-level auth existed yet at this point — completed in v1.4.0, see the "Authentication" section above
 
 #### 1. Carbon SPA — Purchase Requests, layout, and full CRUD follow-ups
 - Vendor quote fields (status/amount/date/notes) are now editable inline on the Purchase Request detail modal, per-row Save (previously add/remove-only)
@@ -712,7 +767,9 @@ CEMEX Style Guide: https://cemex.design/styleguide/summary
 
 ### Future Enhancements
 - Task 2: Generate more sample data via API payloads (pending)
-- User authentication and authorization (schema groundwork started — see the "Authentication (in progress)" section above)
+- Migrate remaining `/api/*` consumers (e.g. `mcp_server`) to `/api/v2/*`, then deprecate the unauthenticated `/api/*` surface
+- API key scoping/rate-limiting (currently a bare shared secret with no per-key permissions)
+- Repo hygiene: `app/**/__pycache__/*.pyc` appear to be tracked in git (discovered during a `.gitignore` cleanup pass) — worth untracking, `*.pyc` is already gitignored for new files
 - File upload for materials/services
 - Advanced reporting and analytics
 - Email notifications for low stock and approvals

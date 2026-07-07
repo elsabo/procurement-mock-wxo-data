@@ -21,9 +21,8 @@ NC='\033[0m' # No Color
 PROJECT_NAME="cx-procurement-demo"
 APP_NAME="cx-procurement-data"
 IMAGE_NAME="cx-procurement-data"
-REGISTRY_NAMESPACE="cr-itz-8cosfjbo"
 
-# REGISTRY_NAMESPACE="wxo-cemex-procurement"
+#REGISTRY_NAMESPACE="cr-itz-8cosfjbo"
 
 echo -e "${GREEN}========================================${NC}"
 echo -e "${GREEN}CEMEX Procurement - Code Engine Deploy${NC}"
@@ -69,11 +68,27 @@ echo -e "${GREEN}✓ Authenticated to IBM Cloud${NC}"
 # Select resource group
 echo ""
 echo -e "${YELLOW}Available resource groups:${NC}"
-ibmcloud resource groups
 
-echo ""
-read -p "Enter your resource group name (or press Enter for 'default'): " RESOURCE_GROUP
-RESOURCE_GROUP=${RESOURCE_GROUP:-default}
+
+RGROUPS=()
+while IFS= read -r line; do
+    [ -n "$line" ] && RGROUPS+=("$line")
+done < <(ibmcloud resource groups --output json | jq -r '.[] | select(.state == "ACTIVE") | .name')
+
+
+select optrg in "${RGROUPS[@]}"; do
+    if [ -n "$optrg" ]; then
+        RESOURCE_GROUP="$optrg"
+        echo -e "You selected: ${GREEN}${RESOURCE_GROUP}${NC}"
+        break
+    else
+        echo "Invalid selection. Please choose a valid number."
+    fi
+done
+
+#echo ""
+#read -p "Enter your resource group name (or press Enter for 'default'): " RESOURCE_GROUP
+#RESOURCE_GROUP=${RESOURCE_GROUP:-default}
 
 if ! ibmcloud target -g "$RESOURCE_GROUP"; then
     echo -e "${RED}Error: Failed to target resource group '$RESOURCE_GROUP'${NC}"
@@ -112,13 +127,48 @@ if [ "$REGISTRY_CHOICE" = "1" ]; then
     ibmcloud cr login --client podman
     podman login us.icr.io -u iamapikey -p $CR_API_KEY
     
-    # Check if namespace exists
+    # Check for registry namespace 
 
-    #if ! ibmcloud cr namespace-list | grep -q "$REGISTRY_NAMESPACE"; then
-    #    echo -e "${YELLOW}Creating namespace '$REGISTRY_NAMESPACE'...${NC}"
-    #    ibmcloud cr namespace-add "$REGISTRY_NAMESPACE"
-    #fi
-    
+    # 1. Check if REGISTRY_NAME is already provided/exists
+    if [ -n "$REGISTRY_NAMESPACE" ]; then
+        echo -e "Using existing REGISTRY_NAME: ${GREEN}${REGISTRY_NAMESPACE}${NC}"
+    else
+        echo -e "${RED}REGISTRY_NAME is empty or not set. Fetching from IBM Cloud...${NC}"
+
+        # 2. Fetch namespaces and read them into an array (macOS & Linux compatible)
+        NAMESPACES=()
+        while IFS= read -r line; do
+            [ -n "$line" ] && NAMESPACES+=("$line")
+        done < <(ibmcloud cr namespaces -v -o json | jq -r '.[] | .name')
+
+        # 3. Handle the 3 scenarios based on the array size
+        TOTAL_NAMESPACES=${#NAMESPACES[@]}
+
+        if [ "$TOTAL_NAMESPACES" -eq 0 ]; then
+            # Scenario A: List is empty -> End execution
+            echo -e "${RED}No container registry namespaces found. Ending execution.${NC}"
+            exit 0
+
+        elif [ "$TOTAL_NAMESPACES" -eq 1 ]; then
+            # Scenario B: Exactly one item -> Auto-assign
+            REGISTRY_NAMESPACE="${NAMESPACES[0]}"
+            echo -e "${YELLOW}Only one namespace found. Automatically selected: $REGISTRY_NAMESPACE${NC}"
+
+        else
+            # Scenario C: More than one item -> Prompt for selection
+            echo "Multiple namespaces found. Please select one:"
+            select opt in "${NAMESPACES[@]}"; do
+                if [ -n "$opt" ]; then
+                    REGISTRY_NAMESPACE="$opt"
+                    echo -e "You selected: ${GREEN}${REGISTRY_NAMESPACE }${NC}"
+                    break
+                else
+                    echo "Invalid selection. Please choose a valid number."
+                fi
+            done
+        fi
+    fi
+   
     IMAGE_URL="us.icr.io/$REGISTRY_NAMESPACE/$IMAGE_NAME:latest"
     
     # Build image locally with Podman
@@ -138,21 +188,37 @@ if [ "$REGISTRY_CHOICE" = "1" ]; then
     else
         echo -e "${GREEN}Registry secret '$REGISTRY_SECRET' already exists${NC}"
     fi
-    
+
+    # JWT signing keys: never baked into the image (excluded via .dockerignore).
+    # Delivered at runtime as a mounted Code Engine secret instead, at the same
+    # path app/auth/jwt_utils.py already reads from (app/secrets/).
+    JWT_SECRET="jwt-signing-keys"
+    JWT_PRIVATE_KEY_PATH="app/secrets/private.pem"
+    JWT_PUBLIC_KEY_PATH="app/secrets/public.pem"
+    echo -e "${YELLOW}Checking JWT signing key secret...${NC}"
+    if ! ibmcloud ce secret get --name "$JWT_SECRET" &> /dev/null; then
+        if [ ! -f "$JWT_PRIVATE_KEY_PATH" ] || [ ! -f "$JWT_PUBLIC_KEY_PATH" ]; then
+            echo -e "${RED}Error: $JWT_PRIVATE_KEY_PATH and/or $JWT_PUBLIC_KEY_PATH not found locally.${NC}"
+            echo "Generate the RSA key pair first, e.g.:"
+            echo "  openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 -out $JWT_PRIVATE_KEY_PATH"
+            echo "  openssl rsa -pubout -in $JWT_PRIVATE_KEY_PATH -out $JWT_PUBLIC_KEY_PATH"
+            exit 1
+        fi
+        echo -e "${YELLOW}Creating JWT signing key secret '$JWT_SECRET' from local app/secrets/...${NC}"
+        ibmcloud ce secret create --name "$JWT_SECRET" --format generic \
+            --from-file "private.pem=$JWT_PRIVATE_KEY_PATH" \
+            --from-file "public.pem=$JWT_PUBLIC_KEY_PATH"
+    else
+        echo -e "${GREEN}JWT signing key secret '$JWT_SECRET' already exists (not rotating — delete it manually first if you need to rotate keys)${NC}"
+    fi
+
 elif [ "$REGISTRY_CHOICE" = "2" ]; then
     # Docker Hub (using Podman)
     echo ""
-    read -p "Enter your Docker Hub username: " DOCKER_USERNAME
-    
-    IMAGE_URL="$DOCKER_USERNAME/$IMAGE_NAME:latest"
-    
-    echo -e "${YELLOW}Building image with Podman...${NC}"
-    podman build --arch amd64 -t "$IMAGE_URL" .
-    
-    echo -e "${YELLOW}Pushing to Docker Hub with Podman...${NC}"
-    podman push "$IMAGE_URL"
-    
-    REGISTRY_SECRET=""
+    echo -e "Docker Hub not supported in this script. Please use IBM Container Registry instead. Press Enter to exit."
+    read -p "Press Enter to exit..." ENTER_KEY
+    exit 1
+
 else
     echo -e "${RED}Invalid choice${NC}"
     exit 1
@@ -208,6 +274,7 @@ if ibmcloud ce application get --name "$APP_NAME" &> /dev/null; then
             --name "$APP_NAME" \
             --image "$IMAGE_URL" \
             --registry-secret "$REGISTRY_SECRET" \
+            --mount-secret /app/app/secrets="$JWT_SECRET" \
             --env DB_HOST="$DB_HOST" \
             --env DB_PORT="$DB_PORT" \
             --env DB_NAME="$DB_NAME" \
@@ -221,6 +288,7 @@ if ibmcloud ce application get --name "$APP_NAME" &> /dev/null; then
         ibmcloud ce application update \
             --name "$APP_NAME" \
             --image "$IMAGE_URL" \
+            --mount-secret /app/app/secrets="$JWT_SECRET" \
             --env DB_HOST="$DB_HOST" \
             --env DB_PORT="$DB_PORT" \
             --env DB_NAME="$DB_NAME" \
@@ -233,12 +301,13 @@ if ibmcloud ce application get --name "$APP_NAME" &> /dev/null; then
     fi
 else
     echo -e "${YELLOW}Creating new application...${NC}"
-    
+
     if [ -n "$REGISTRY_SECRET" ]; then
         ibmcloud ce application create \
             --name "$APP_NAME" \
             --image "$IMAGE_URL" \
             --registry-secret "$REGISTRY_SECRET" \
+            --mount-secret /app/app/secrets="$JWT_SECRET" \
             --port 8080 \
             --min-scale 1 \
             --max-scale 5 \
@@ -257,6 +326,7 @@ else
         ibmcloud ce application create \
             --name "$APP_NAME" \
             --image "$IMAGE_URL" \
+            --mount-secret /app/app/secrets="$JWT_SECRET" \
             --port 8080 \
             --min-scale 1 \
             --max-scale 5 \
@@ -311,4 +381,4 @@ echo "  Get status: ibmcloud ce application get --name $APP_NAME"
 echo "  Update app: ibmcloud ce application update --name $APP_NAME"
 echo "  Delete app: ibmcloud ce application delete --name $APP_NAME"
 
-# Made with Bob
+# Built by Sabo with the help of Bob and Claude

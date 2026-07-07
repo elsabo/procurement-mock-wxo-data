@@ -266,7 +266,7 @@ def get_user_subordinates(user_id):
         }), 500
 
 
-# Made with Bob
+# Built by Sabo with the help of Bob 
 
 
 # ============================================================================
@@ -656,4 +656,4 @@ def get_user_activity(user_id):
         }), 500
 
 
-# Made with Bob
+# Built by Sabo with the help of Bob 

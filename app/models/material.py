@@ -83,4 +83,4 @@ class Material(db.Model):
     def __repr__(self):
         return f'<Material {self.internal_code}: {self.short_description}>'
 
-# Made with Bob
+# Built by Sabo with the help of Bob 

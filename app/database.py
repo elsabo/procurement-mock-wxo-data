@@ -40,4 +40,4 @@ def get_db():
     """Get database instance"""
     return db
 
-# Made with Bob
+# Built by Sabo with the help of Bob 

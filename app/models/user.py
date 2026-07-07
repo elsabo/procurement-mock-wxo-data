@@ -115,4 +115,4 @@ class User(db.Model):
     def __repr__(self):
         return f'<User {self.name} ({self.role})>'
 
-# Made with Bob
+# Built by Sabo with the help of Bob 

@@ -82,4 +82,4 @@ class Inventory(db.Model):
     def __repr__(self):
         return f'<Inventory Material:{self.material_id} Location:{self.location_id} Qty:{self.quantity}>'
 
-# Made with Bob
+# Built by Sabo with the help of Bob 

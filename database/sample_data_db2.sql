@@ -443,4 +443,4 @@ CREATE INDEX IDX_VOUCHER_status ON vouchers(status);
 -- 6. ENGINE=InnoDB → (removed, not needed in DB2)
 -- 7. ON UPDATE CURRENT_TIMESTAMP → (handled by application layer)
 --
--- Made with Bob - DB2 Version
+-- Built by Sabo with the help of Bob  - DB2 Version

@@ -681,7 +681,7 @@ async def system_health() -> dict:
 if __name__ == "__main__":
     transport = os.getenv("MCP_TRANSPORT", "http")
     if transport == "stdio":
-        mcp.run()  # stdio for local clients (Claude Desktop, dev)
+        mcp.run()  # stdio for local clients (Claude Desktop, Insomnia, dev)
     else:
         mcp.run(
             transport="http",

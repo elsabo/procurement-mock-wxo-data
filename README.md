@@ -62,6 +62,7 @@ This demo application simulates a complete procurement workflow with:
 
 ### Key Capabilities
 
+- ✅ JWT login (`/api/auth/login`) + API keys (`/api/apikeys`), gating an authenticated `/api/v2/*` mirror of the whole API
 - ✅ Complete CRUD operations for all entities
 - ✅ Advanced filtering and search
 - ✅ Relationship management (one-to-many, many-to-many)
@@ -85,9 +86,10 @@ This demo application simulates a complete procurement workflow with:
 
 ### Frontend
 - **React 19 + TypeScript** - `frontend/`, built with Vite
-- **@carbon/react** - IBM Carbon Design System components (UI shell, DataTable, Modal, etc.)
+- **@carbon/react** - IBM Carbon Design System components (UI Shell with Header/Navigation/Actions/SideNav, DataTable, Modal, etc.)
 - **React Router** - Client-side routing (Flask serves the built SPA + a catch-all route)
 - **@tanstack/react-query** - Server-state fetching, caching, and mutation invalidation
+- **AuthContext + Login page** - JWT held in `localStorage`, gates the app behind `/api/auth/login`, calls `/api/v2/*` exclusively
 
 ### Additional Libraries
 - **PyMySQL** - MySQL database connector
@@ -177,8 +179,12 @@ cemex-procurement/
 
 2. **Create virtual environment**
    ```bash
-   python -m venv venv
-   source venv/bin/activate  # On Windows: venv\Scripts\activate
+   python3 -m venv .venv
+   source .venv/bin/activate       # On Windows: .venv\Scripts\activate
+   ```
+   Some Python installs (notably python.org/pyenv builds on macOS) create a venv without `pip`. If `pip` isn't found after activating, bootstrap it once with:
+   ```bash
+   python -m ensurepip --upgrade
    ```
 
 3. **Install dependencies**
@@ -424,8 +430,8 @@ The system uses 18 tables with the following relationships:
 
 ### Core Tables
 - `location` - Offices and plants
-- `user` - System users (now includes a `salt` column — see "Authentication (in progress)" below)
-- `apikeys` - **NEW**, schema-only groundwork for upcoming JWT/API-key auth (`feature/jwt`); no model or route uses it yet
+- `user` - System users (includes `salt`/`upassword` for login — see "Authentication" below)
+- `apikeys` - Service-level API keys for `/api/v2/*` access (`/api/apikeys`)
 - `vendor` - Suppliers
 - `materials` - Product catalog
 - `services` - Service catalog
@@ -435,13 +441,11 @@ The system uses 18 tables with the following relationships:
 - `vouchers` - Inventory vouchers
 - `agreements` - Contracts
 
-### 🔐 Authentication (in progress)
+### 🔐 Authentication
 
-`database/init_db2.sql` has two schema changes ahead of actual auth implementation:
-- `users.salt` (`VARCHAR(32) NOT NULL`) — per-user salt, ahead of password/JWT support
-- `apikeys` table (`apikey_id`, `name`, `apikey`, `expiration_date`, `created_at`, `updated_at`) — standalone for now, no FK to `users` yet
-
-No models, routes, or middleware implement authentication yet — this is schema-only groundwork on `feature/jwt`.
+- `users.salt` / `users.upassword` — per-user salt + PBKDF2-HMAC-SHA256 password hash, both empty until first login (`POST /api/auth/login` bootstraps the password on that first call)
+- `apikeys` table (`apikey_id`, `name`, `apikey`, `expiration_date`, `created_at`, `updated_at`) — bare service-level credentials, not tied to a user
+- JWT (RS256, `app/secrets/{private,public}.pem`) and API keys both grant access to `/api/v2/*`, an authenticated mirror of the entire API. The original `/api/*` routes remain open and unauthenticated on purpose — existing consumers like `mcp_server` keep working unchanged while the SPA migrates over `/api/v2`.
 
 ### Junction Tables
 - `servicevendor` - Service-Vendor relationships
@@ -508,17 +512,20 @@ If you encounter "Revision failed" errors, see [`TROUBLESHOOTING.md`](TROUBLESHO
 
 ## 🧪 Testing
 
-### Manual Testing
+### Automated endpoint tests
+
+[`test_all_api_endpoints.py`](test_all_api_endpoints.py) exercises every entity's CRUD, filters, and the authentication flow (JWT login + bootstrap, API-key CRUD/validate, `/api/v2/*` with and without valid credentials) against a running instance:
 
 ```bash
-# Health check for dev deployment
-test_all_api_endpoints.py 
-
+# with the app running locally (python run.py, defaults to http://localhost:8080)
+python test_all_api_endpoints.py
 ```
 
-### Using Postman
+Prints a pass/fail line per endpoint and a summary (currently 86/86 passing). Exits non-zero if anything fails, so it's CI-friendly.
 
-Import the API endpoints and test interactively.
+### Using Postman / Insomnia
+
+Import the API endpoints and test interactively. For authenticated `/api/v2/*` routes, first call `POST /api/auth/login` to get a token, then set `Authorization: Bearer <token>` (or `X-API-Key: <key>` from `/api/apikeys`) on subsequent requests.
 
 ## 📊 Statistics
 
@@ -533,9 +540,9 @@ Import the API endpoints and test interactively.
 
 This is a demo project for CEMEX. For production use:
 
-1. Add authentication/authorization (schema groundwork started — `users.salt`, `apikeys` table; no application code yet)
+1. ~~Add authentication/authorization~~ — done: JWT + API keys gating `/api/v2/*` (see "Authentication" above)
 2. Implement comprehensive testing
-3. Add API rate limiting
+3. Add API rate limiting (including per-API-key limits)
 4. Enhance error handling
 5. Add logging and monitoring
 6. Implement caching

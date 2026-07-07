@@ -34,6 +34,9 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Copy application code
+# app/secrets/ (JWT signing keys) is excluded via .dockerignore — never
+# baked into the image. In Code Engine it's delivered at runtime as a
+# mounted secret at this same path; see deploy-code-engine.sh.
 COPY . .
 
 # Copy the built SPA — app/__init__.py serves this via static_folder +

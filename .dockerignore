@@ -33,6 +33,11 @@ bob/
 .env
 .env.local
 
+# JWT signing keys — must never be baked into the image. Delivered at
+# runtime instead via a Code Engine secret mounted at app/secrets/
+# (see deploy-code-engine.sh and app/auth/jwt_utils.py).
+app/secrets/
+
 # Testing
 .pytest_cache/
 htmlcov/

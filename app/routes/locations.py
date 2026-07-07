@@ -197,4 +197,4 @@ def delete_location(location_id):
             'error': f'Database error: {str(e)}'
         }), 500
 
-# Made with Bob
+# Built by Sabo with the help of Bob 

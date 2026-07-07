@@ -26,19 +26,20 @@ def print_section(title: str):
     print(f"  {title}")
     print(f"{'='*80}\n")
 
-def test_endpoint(method: str, endpoint: str, data: Dict = None, expected_status: int = 200, description: str = "") -> Tuple[bool, any]:
+def test_endpoint(method: str, endpoint: str, data: Dict = None, expected_status: int = 200, description: str = "", extra_headers: Dict = None) -> Tuple[bool, any]:
     """Test a single endpoint and return success status and response"""
     try:
         url = f"{BASE_URL}{endpoint}"
-        
+        headers = {**HEADERS, **(extra_headers or {})}
+
         if method == "GET":
-            response = requests.get(url, headers=HEADERS)
+            response = requests.get(url, headers=headers)
         elif method == "POST":
-            response = requests.post(url, headers=HEADERS, json=data)
+            response = requests.post(url, headers=headers, json=data)
         elif method == "PUT":
-            response = requests.put(url, headers=HEADERS, json=data)
+            response = requests.put(url, headers=headers, json=data)
         elif method == "DELETE":
-            response = requests.delete(url, headers=HEADERS)
+            response = requests.delete(url, headers=headers)
         else:
             raise ValueError(f"Unsupported method: {method}")
         
@@ -374,11 +375,69 @@ def main():
         update_data = {"status": "Expired"}
         test_endpoint("PUT", f"/api/agreements/{agreement_id}", data=update_data, description="Update agreement")
         test_endpoint("DELETE", f"/api/agreements/{agreement_id}", description="Delete agreement")
-    
+
+    # ========================================================================
+    # AUTHENTICATION & API KEY ENDPOINTS (NEW in v1.3.0)
+    # ========================================================================
+    print_section("13. Authentication & API Key Endpoints (v1.3.0)")
+
+    # Plain /api/* routes (tested above) never require credentials; /api/v2/*
+    # mirrors the same routes behind JWT-or-API-key auth (see app/auth/guard.py).
+    test_endpoint("GET", "/api/v2/locations", expected_status=401, description="v2 route without credentials")
+
+    # Dedicated user for login testing: fresh salt/upassword bootstraps a
+    # password on first login (see app/routes/auth.py).
+    auth_test_user = {
+        "name": "Auth Test User",
+        "email": "auth-test@cemex.com",
+        "role": "Procurement Specialist",
+        "location_id": 1
+    }
+    success, response = test_endpoint("POST", "/api/users", data=auth_test_user, expected_status=201, description="Create user for auth testing")
+    auth_user_id = response.get("data", {}).get("user_id") if success and response else None
+
+    token = None
+    if auth_user_id:
+        login_data = {"email": "auth-test@cemex.com", "password": "Test1234!"}
+        success, response = test_endpoint("POST", "/api/auth/login", data=login_data, description="Login (bootstraps password on first use)")
+        token = response.get("data", {}).get("token") if success and response else None
+
+        bad_login = {"email": "auth-test@cemex.com", "password": "wrong-password"}
+        test_endpoint("POST", "/api/auth/login", data=bad_login, expected_status=401, description="Login with wrong password")
+
+    if token:
+        test_endpoint("GET", "/api/v2/locations", extra_headers={"Authorization": f"Bearer {token}"}, description="v2 route with valid JWT")
+        test_endpoint("GET", "/api/v2/locations", extra_headers={"Authorization": "Bearer not-a-real-token"}, expected_status=401, description="v2 route with invalid JWT")
+
+    # API key lifecycle
+    new_key = {"name": "test-suite-key"}
+    success, response = test_endpoint("POST", "/api/apikeys", data=new_key, expected_status=201, description="Create API key")
+    apikey_id = response.get("data", {}).get("apikey_id") if success and response else None
+    raw_key = response.get("data", {}).get("apikey") if success and response else None
+
+    test_endpoint("GET", "/api/apikeys", description="Get all API keys")
+
+    if apikey_id:
+        test_endpoint("GET", f"/api/apikeys/{apikey_id}", description="Get API key by ID")
+        test_endpoint("PUT", f"/api/apikeys/{apikey_id}", data={"name": "test-suite-key-renamed"}, description="Update API key")
+
+    if raw_key:
+        test_endpoint("POST", "/api/apikeys/validate", data={"apikey": raw_key}, description="Validate a real API key")
+        test_endpoint("GET", "/api/v2/materials", extra_headers={"X-API-Key": raw_key}, description="v2 route with valid API key")
+
+    test_endpoint("POST", "/api/apikeys/validate", data={"apikey": "not-a-real-key"}, description="Validate a bogus API key")
+    test_endpoint("GET", "/api/v2/materials", extra_headers={"X-API-Key": "not-a-real-key"}, expected_status=401, description="v2 route with invalid API key")
+
+    if apikey_id:
+        test_endpoint("DELETE", f"/api/apikeys/{apikey_id}", description="Delete API key")
+
+    if auth_user_id:
+        test_endpoint("DELETE", f"/api/users/{auth_user_id}", description="Delete auth test user")
+
     # ========================================================================
     # QUERY PARAMETER TESTS
     # ========================================================================
-    print_section("13. Query Parameter Tests")
+    print_section("14. Query Parameter Tests")
     
     test_endpoint("GET", "/api/locations?page=1&per_page=5", description="Pagination test")
     test_endpoint("GET", "/api/materials?search=cement", description="Search test")
@@ -419,4 +478,4 @@ if __name__ == "__main__":
     success = main()
     exit(0 if success else 1)
 
-# Made with Bob
+# Built by Sabo with the help of Bob 

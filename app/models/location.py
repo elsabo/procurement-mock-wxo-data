@@ -86,4 +86,4 @@ class Location(db.Model):
     def __repr__(self):
         return f'<Location {self.name} ({self.location_type})>'
 
-# Made with Bob
+# Built by Sabo with the help of Bob 

@@ -83,4 +83,4 @@ class Voucher(db.Model):
     def __repr__(self):
         return f'<Voucher {self.qr_code} - {self.status}>'
 
-# Made with Bob
+# Built by Sabo with the help of Bob 

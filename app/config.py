@@ -117,4 +117,4 @@ def get_config():
     env = os.getenv('FLASK_ENV', 'development')
     return config.get(env, config['default'])
 
-# Made with Bob
+# Built by Sabo with the help of Bob 

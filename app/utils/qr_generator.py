@@ -87,4 +87,4 @@ def validate_qr_code(qr_code):
     
     return True
 
-# Made with Bob
+# Built by Sabo with the help of Bob 

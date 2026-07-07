@@ -439,4 +439,4 @@ def get_active_agreements():
         }), 500
 
 
-# Made with Bob
+# Built by Sabo with the help of Bob 

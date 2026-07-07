@@ -603,7 +603,7 @@ def get_purchase_requests_by_location(location_id):
         }), 500
 
 
-# Made with Bob
+# Built by Sabo with the help of Bob 
 # Materials endpoints for purchase requests
 @purchase_requests_bp.route('/<int:pr_id>/materials', methods=['GET'])
 def get_purchase_request_materials(pr_id):

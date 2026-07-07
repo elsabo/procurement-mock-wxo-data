@@ -438,4 +438,4 @@ CREATE TABLE agreementservices (
 -- 6. ENGINE=InnoDB → (removed, not needed in DB2)
 -- 7. ON UPDATE CURRENT_TIMESTAMP → (handled by application layer)
 --
--- Made with Bob - DB2 Version, buy fixed by Sabo... Bob messed up real BD! :-/ 
+-- Built by Sabo with the help of Bob  - DB2 Version, buy fixed by Sabo... Bob messed up real BD! :-/ 

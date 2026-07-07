@@ -171,4 +171,4 @@ def validate_internal_code(code):
     pattern = r'^[A-Z]{3}-\d{3}-[A-Z]{3}$'
     return bool(re.match(pattern, code.upper()))
 
-# Made with Bob
+# Built by Sabo with the help of Bob 
