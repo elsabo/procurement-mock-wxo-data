@@ -200,8 +200,9 @@ if [ "$REGISTRY_CHOICE" = "1" ]; then
         if [ ! -f "$JWT_PRIVATE_KEY_PATH" ] || [ ! -f "$JWT_PUBLIC_KEY_PATH" ]; then
             echo -e "${RED}Error: $JWT_PRIVATE_KEY_PATH and/or $JWT_PUBLIC_KEY_PATH not found locally.${NC}"
             echo "Generate the RSA key pair first, e.g.:"
-            echo "  openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 -out $JWT_PRIVATE_KEY_PATH"
-            echo "  openssl rsa -pubout -in $JWT_PRIVATE_KEY_PATH -out $JWT_PUBLIC_KEY_PATH"
+            echo -e "  openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 -out ${JWT_PRIVATE_KEY_PATH}"
+            echo -e "  openssl rsa -pubout -in ${JWT_PRIVATE_KEY_PATH} -out ${JWT_PUBLIC_KEY_PATH}"
+            echo -e "  Theh register ${JWT_PUBLIC_KEY_PATH} in Watsonx Orchestrate as the public key for JWT verification."
             exit 1
         fi
         echo -e "${YELLOW}Creating JWT signing key secret '$JWT_SECRET' from local app/secrets/...${NC}"
@@ -274,7 +275,6 @@ if ibmcloud ce application get --name "$APP_NAME" &> /dev/null; then
             --name "$APP_NAME" \
             --image "$IMAGE_URL" \
             --registry-secret "$REGISTRY_SECRET" \
-            --mount-secret /app/app/secrets="$JWT_SECRET" \
             --env DB_HOST="$DB_HOST" \
             --env DB_PORT="$DB_PORT" \
             --env DB_NAME="$DB_NAME" \
@@ -288,7 +288,6 @@ if ibmcloud ce application get --name "$APP_NAME" &> /dev/null; then
         ibmcloud ce application update \
             --name "$APP_NAME" \
             --image "$IMAGE_URL" \
-            --mount-secret /app/app/secrets="$JWT_SECRET" \
             --env DB_HOST="$DB_HOST" \
             --env DB_PORT="$DB_PORT" \
             --env DB_NAME="$DB_NAME" \
