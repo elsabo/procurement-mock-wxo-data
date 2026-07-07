@@ -245,6 +245,11 @@ A procurement management system for CEMEX (Mexican building materials company) t
 - On success, returns a JWT signed with `app/secrets/private.pem` (RS256, 4096-bit key; verified with `app/secrets/public.pem`) embedding `user_id`, `name`, `email`, `role`, `location_id`, `manager_id`. Default expiry 8h (`JWT_EXPIRES_SECONDS` env override).
 - This endpoint is intentionally **not** behind `/api/v2` — it has to be reachable without a token already.
 
+### watsonx Orchestrate chat identity — `POST /api/auth/chat-token`
+- Requires the caller's own `/api/auth/login` JWT (`Authorization: Bearer <token>`); issues a **separate** token matching IBM's own Orchestrate web-chat-security sample structure (`sub`, `context: {user_id}`, `user_payload`, `exp`) rather than `encode_token()`'s shape — `app/auth/jwt_utils.py::encode_chat_token`.
+- `user_payload` (name/email/role) is RSA-OAEP(SHA-256) encrypted with `app/secrets/public.pem` before being hex-encoded into the JWT, which is then itself RS256-signed with `app/secrets/private.pem` — the same key pair already registered in the Orchestrate agent's Settings/Embed tab.
+- `frontend/src/components/WxoChat.tsx` fetches this once per session and sets it as `wxOConfiguration.identityToken` (not `.token` — that property name doesn't exist in the widget's config and is silently ignored) before injecting the chat loader script. Falls back to anonymous chat if the fetch fails.
+
 ### API keys — `/api/apikeys`
 - Full CRUD (`GET`, `GET /<id>`, `POST`, `PUT /<id>`, `DELETE /<id>`) plus `POST /api/apikeys/validate` (accepts `{"apikey": "..."}` or an `X-API-Key` header, always returns `200` with `{"valid": true|false}` — validity, not access control, is its job).
 - `POST` generates the actual secret server-side (`secrets.token_urlsafe(48)`) and returns it in full exactly once, in the create response; every later `GET` masks it to `...last4`.
@@ -769,7 +774,6 @@ CEMEX Style Guide: https://cemex.design/styleguide/summary
 - Task 2: Generate more sample data via API payloads (pending)
 - Migrate remaining `/api/*` consumers (e.g. `mcp_server`) to `/api/v2/*`, then deprecate the unauthenticated `/api/*` surface
 - API key scoping/rate-limiting (currently a bare shared secret with no per-key permissions)
-- Repo hygiene: `app/**/__pycache__/*.pyc` appear to be tracked in git (discovered during a `.gitignore` cleanup pass) — worth untracking, `*.pyc` is already gitignored for new files
 - File upload for materials/services
 - Advanced reporting and analytics
 - Email notifications for low stock and approvals
