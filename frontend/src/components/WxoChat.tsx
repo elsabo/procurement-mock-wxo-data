@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { useAuth } from '../auth/AuthContext'
 
 // IBM watsonx Orchestrate embedded web chat.
 // Reference: https://developer.watson-orchestrate.ibm.com/webchat/overview#embedding-web-chat
@@ -31,11 +32,14 @@ let wxoScriptInjected = false
 
 /** Mounts once at the app root so the chat widget persists across client-side route changes. */
 export default function WxoChat() {
+  const { token } = useAuth()
+
   useEffect(() => {
     if (wxoScriptInjected) return
     wxoScriptInjected = true
 
     window.wxOConfiguration = WXO_CONFIG
+    window.wxOConfiguration.token = token
 
     const script = document.createElement('script')
     script.src = `${WXO_CONFIG.hostURL}/wxochat/wxoLoader.js?embed=true`
@@ -43,7 +47,7 @@ export default function WxoChat() {
       window.wxoLoader?.init()
     })
     document.head.appendChild(script)
-  }, [])
+  }, [token])
 
   return null
 }

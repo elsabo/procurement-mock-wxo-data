@@ -1,0 +1,109 @@
+// CEMEX brand override for the UI Shell SideNav.
+// Class names confirmed against the installed @carbon/react source
+// (node_modules/@carbon/react/es/components/UIShell/{SideNav,SideNavLink}.js):
+//   .cds--side-nav               root <nav>
+//   .cds--side-nav__link         each entity link
+//   .cds--side-nav__link--current  the active link (SideNavLink's isActive prop)
+// Combined with our own .cemex-side-nav (passed via SideNav's className prop)
+// for specificity, so this doesn't depend on stylesheet import order.
+
+.cds--side-nav.app-side-nav {
+  background-color: #003d7a;
+
+  .cds--side-nav--ux .cds--side-nav__item {
+    block-size: auto;
+    inline-size: auto;
+    color: white;
+
+    &:hover {
+      background-color: rgba(255, 255, 255, 0.12);
+      font-weight: 600;
+    }
+  }
+
+  a.cds--side-nav__link>.cds--side-nav__link-text,
+  .cds--side-nav a.cds--header__menu-item .cds--text-truncate-end {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: rgba(255, 255, 255, 1);
+    font-size: 0.875rem;
+    letter-spacing: 0.1px;
+    line-height: 1.25rem;
+    user-select: none;
+  }
+
+  a.cds--side-nav__link {
+    svg {
+      fill: rgba(255, 255, 255, 0.8);;
+    }
+
+    // Hover state icon color
+    &:hover svg {
+      fill: rgba(255, 255, 255, 0.8);;
+    }
+
+    // Active state icon color (matches Carbon's active class)
+    &.cds--side-nav__link--current svg {
+      fill: rgba(255, 255, 255, 0.8) !important;
+    }
+  }
+
+
+  .cds--side-nav__link {
+    color: rgba(255, 255, 255, 0.8);
+
+    &:hover {
+      background-color: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+    }
+
+    &:focus {
+      outline-color: #ffffff;
+    }
+  }
+
+  .cds--side-nav__link--current {
+    background-color: rgba(255, 255, 255, 0.500);
+    color: rgba(255, 255, 255, 1);
+    font-weight: 600;
+  }
+}
+
+
+/*
+
+.custom-nav-link {
+  // Default state icon color
+  svg {
+    fill: theme.$icon-secondary;
+  }
+
+  // Hover state icon color
+  &:hover svg {
+    fill: theme.$icon-primary;
+  }
+
+  // Active state icon color (matches Carbon's active class)
+  &.cds--side-nav__link--current svg {
+    fill: theme.$icon-interactive !important;
+  }
+}
+*/
+
+/*
+<svg 
+focusable="false" 
+preserveAspectRatio="xMidYMid meet" 
+fill="currentColor" 
+width="16" 
+height="16" 
+viewBox="0 0 32 32" 
+aria-hidden="true" 
+xmlns="http://www.w3.org/2000/svg">
+<path d="M24 21H26V26H24z"></path>
+<path d="M20 16H22V26H20z"></path>
+<path d="M11,26a5.0059,5.0059,0,0,1-5-5H8a3,3,0,1,0,3-3V16a5,5,0,0,1,0,10Z"></path>
+<path d="M28,2H4A2.002,2.002,0,0,0,2,4V28a2.0023,2.0023,0,0,0,2,2H28a2.0027,2.0027,0,0,0,2-2V4A2.0023,2.0023,0,0,0,28,2Zm0,9H14V4H28ZM12,4v7H4V4ZM4,28V13H28.0007l.0013,15Z"></path>
+</svg>
+*/

@@ -18,10 +18,10 @@ from app.models.voucher import Voucher
 from app.models.agreement import Agreement
 from app.models.purchase_request import PurchaseRequest
 
-dashboard_bp = Blueprint('dashboard', __name__, url_prefix='')
+dashboard_bp = Blueprint('dashboard', __name__, url_prefix='/api')
 
 
-@dashboard_bp.route('/api/stats')
+@dashboard_bp.route('/stats')
 def api_stats():
     try:
         stats = {

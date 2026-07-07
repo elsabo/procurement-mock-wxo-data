@@ -105,10 +105,10 @@ def create_app(config_name=None):
         (purchase_requests_bp, '/purchase-requests'),
         (vouchers_bp, '/vouchers'),
         (agreements_bp, '/agreements'),
-        (dashboard_bp, ''),  # dashboard_bp's own route is the absolute
-                             # path '/api/stats', so this mirror lands at
-                             # /api/v2/api/stats — still gated, just not
-                             # perfectly pretty.
+        # dashboard_bp's own route is '/stats' (relative to its '/api'
+        # blueprint prefix), so the override prefix here is just '/api/v2'
+        # with no suffix — the route itself supplies '/stats'.
+        (dashboard_bp, ''),
     ]
     for bp, path in v2_blueprints:
         app.register_blueprint(bp, url_prefix=f'/api/v2{path}', name=f'{bp.name}_v2')
